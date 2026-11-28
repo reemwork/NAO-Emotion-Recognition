@@ -1,4 +1,3 @@
-
 """Verbal answer evaluation endpoint.
 
 The MLLM classifies transcribed speech (text only); this module compares
@@ -91,14 +90,15 @@ def submit_response(data: ChildResponse):
             detail="Response cannot be empty."
         )
 
-    # Prevent duplicate verbal results for one scenario.
+    # Prevent duplicate submissions for the same attempt.
     if any(
         result["scenario_id"] == data.scenario_id
+        and result.get("attempt", 1) == data.attempt
         for result in session["results"]
     ):
         raise HTTPException(
             status_code=409,
-            detail="Response already submitted for this scenario."
+            detail="Response already submitted for this attempt."
         )
 
     # Step 4: Classify the verbal response using local Qwen.
@@ -134,24 +134,15 @@ def submit_response(data: ChildResponse):
         evaluation = "Incorrect"
 
     # Step 6: Save the verbal evaluation.
-    result = {
+        result = {
         "scenario_id": data.scenario_id,
+        "attempt": data.attempt,
+        "response_time": data.response_time,
         "reference_label": reference_label,
         "spoken_text": spoken_text,
         "predicted_emotion": predicted_emotion,
         "evaluation": evaluation
     }
-
-    # Link any frames captured for this scenario.
-    # These references are for reporting only.
-    # Facial classifications do not affect correctness.
-    frames = session.get("captured_frames", {}).get(
-        str(data.scenario_id), []
-    )
-
-    if frames:
-        result["face_image_file"] = frames[-1]
-        result["face_image_files"] = frames.copy()
 
     session["results"].append(result)
     save_sessions()

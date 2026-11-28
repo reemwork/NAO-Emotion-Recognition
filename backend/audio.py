@@ -182,7 +182,9 @@ def capture_nao_audio():
 def evaluate_audio(
     session_id: str = Form(...),
     scenario_id: int = Form(...),
-    audio: UploadFile = File(...)
+    audio: UploadFile = File(...),
+    attempt: int = Form(1, ge=1),
+    response_time: float | None = Form(None, ge=0)
 ):
     """Transcribe an active scenario's WAV and evaluate its verbal answer."""
     ctx = _backend()
@@ -224,13 +226,13 @@ def evaluate_audio(
 
     if any(
         result["scenario_id"] == scenario_id
+        and result.get("attempt", 1) == attempt
         for result in session["results"]
     ):
         raise HTTPException(
             status_code=409,
-            detail="Response already submitted for this scenario."
+            detail="Response already submitted for this attempt."
         )
-
     audio_data = _read_wav(audio)
 
     audio_folder = (
@@ -279,10 +281,12 @@ def evaluate_audio(
     # emotion against the predefined scenario reference label.
     try:
         response = ctx.submit_response(
-            ctx.ChildResponse(
+                      ctx.ChildResponse(
                 session_id=session_id,
                 scenario_id=scenario_id,
-                spoken_text=transcript
+                spoken_text=transcript,
+                attempt=attempt,
+                response_time=response_time
             )
         )
 

@@ -7,7 +7,6 @@ from pathlib import Path
 from fastapi import HTTPException, UploadFile
 from PIL import Image
 
-
 MAX_IMAGE_BYTES = 10 * 1024 * 1024
 MAX_IMAGE_PIXELS = 20_000_000
 

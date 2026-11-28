@@ -36,3 +36,15 @@ nao_connection.json
 # Local backups
 *.bak
 *.before_nao_camera
+# Physical NAO camera captures
+data/camera_captures/
+
+# Service startup logs
+data/startup_logs/
+
+# Local testing data
+data/test_*.wav
+data/test_camera_window/
+
+# Temporary camera test script
+test_camera_window.py

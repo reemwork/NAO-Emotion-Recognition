@@ -119,9 +119,115 @@ try {
     ConvertTo-Json |
     Set-Content -LiteralPath $configPath -Encoding UTF8
 
-    Info "NAO connection detected."
-    Info "FastAPI and Ollama are ready."
-    Info "Waiting for physical NAO integration."
+       $env:NAO_IP = $selectedIP
+
+    $services = @(
+        @{
+            Name = 'Interaction Server'
+            Script = 'interaction_server_integrated.py'
+            Port = 5005
+            Protocol = 'TCP'
+        },
+        @{
+            Name = 'Scenario Display'
+            Script = 'scenario_display.py'
+            Port = 5007
+            Protocol = 'TCP'
+        },
+        @{
+            Name = 'Discovery Server'
+            Script = 'discovery_server.py'
+            Port = 5008
+            Protocol = 'UDP'
+        }
+    )
+
+    foreach ($service in $services) {
+
+        $scriptPath = Join-Path $root $service.Script
+
+        if (-not (Test-Path -LiteralPath $scriptPath)) {
+            Fail "Missing file: $scriptPath"
+        }
+
+        if ($service.Protocol -eq 'TCP') {
+            $existing = Get-NetTCPConnection `
+                -LocalPort $service.Port `
+                -State Listen `
+                -ErrorAction SilentlyContinue
+        }
+        else {
+            $existing = Get-NetUDPEndpoint `
+                -LocalPort $service.Port `
+                -ErrorAction SilentlyContinue
+        }
+
+        if ($existing) {
+            Fail "Port $($service.Port) is already in use."
+        }
+
+        Info "Starting $($service.Name)..."
+
+        $process = Start-Process `
+            -FilePath $python `
+            -ArgumentList @('-u', $service.Script) `
+            -WorkingDirectory $root `
+            -RedirectStandardOutput (
+                Join-Path $logDir "$($service.Script).out.log"
+            ) `
+            -RedirectStandardError (
+                Join-Path $logDir "$($service.Script).err.log"
+            ) `
+            -PassThru
+
+        $ready = $false
+
+        for ($i = 0; $i -lt 20; $i++) {
+
+            $process.Refresh()
+
+            if ($process.HasExited) {
+                Fail "$($service.Name) failed. Check startup_logs."
+            }
+
+            if ($service.Protocol -eq 'TCP') {
+                $listener = Get-NetTCPConnection `
+                    -LocalPort $service.Port `
+                    -State Listen `
+                    -OwningProcess $process.Id `
+                    -ErrorAction SilentlyContinue
+            }
+            else {
+                $listener = Get-NetUDPEndpoint `
+                    -LocalPort $service.Port `
+                    -OwningProcess $process.Id `
+                    -ErrorAction SilentlyContinue
+            }
+
+            if ($listener) {
+                $ready = $true
+                break
+            }
+
+            Start-Sleep -Milliseconds 500
+        }
+
+        if (-not $ready) {
+            Fail "$($service.Name) did not become ready."
+        }
+
+        Info "$($service.Name) ready."
+    }
+
+    Write-Host ""
+    Write-Host "=====================================" -ForegroundColor Green
+    Write-Host " motionMate MVP is ready" -ForegroundColor Green
+    Write-Host "=====================================" -ForegroundColor Green
+    Write-Host "NAO IP: $selectedIP"
+    Write-Host "All services are running."
+    Write-Host "Start the NAO behavior in Choregraphe."
+    Write-Host "Logs: $logDir"
+
     exit 0
 } catch {
     Write-Host "[ERROR] $($_.Exception.Message)" -ForegroundColor Red

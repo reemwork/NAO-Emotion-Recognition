@@ -5,3 +5,5 @@ rmn==3.3.0
 opencv-python==4.11.0.86
 python-multipart==0.0.32
 requests==2.34.2
+screeninfo
+numpy

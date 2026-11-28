@@ -4,33 +4,26 @@ from .facial_service import (
     _run_facial_analysis,
 )
 
-
 """NAO camera API and independent facial emotion observations.
 
 Supports standalone images, session-linked images, live RGB frames,
 and ResMaskingNet evaluation. Facial observations never affect
 verbal answer correctness.
 """
-from .camera_utils import read_image as _read_image
-from .camera_utils import save_image
 from datetime import datetime, timezone
 from io import BytesIO
 from pathlib import Path
 from uuid import uuid4
 
-from fastapi import (
-    APIRouter, BackgroundTasks, File, Form,
-    HTTPException, UploadFile
-)
+from fastapi import APIRouter, BackgroundTasks, File, Form, HTTPException, UploadFile
 from PIL import Image
 
 import backend
-from backend.facial_classifier import (
-    FacialInferenceError,
-    classify_facial_frame
-)
+from backend.facial_classifier import FacialInferenceError, classify_facial_frame
 from backend.schemas import FacialResult, ScenarioEvent
 
+from .camera_utils import read_image as _read_image
+from .camera_utils import save_image
 
 router = APIRouter(tags=["Camera / Computer Vision"])
 
@@ -91,6 +84,33 @@ def _validate_camera_target(session_id, scenario_id):
 
     return session
 
+def _validate_camera_processing(session_id, scenario_id):
+    """Allow delayed processing of previously started scenarios."""
+
+    ctx = _backend()
+    session = _get_session(session_id)
+
+    if not any(
+        item.get("scenario_id") == scenario_id
+        for item in ctx.scenarios_db
+    ):
+        raise HTTPException(404, "Scenario not found.")
+
+    progress = session.get(
+        "scenario_progress", {}
+    ).get(str(scenario_id), {})
+
+    if progress.get("status") not in {
+        "in_progress",
+        "completed",
+        "skipped"
+    }:
+        raise HTTPException(
+            409,
+            "Scenario has not been started."
+        )
+
+    return session
 
 
 def _save_image(image, folder, filename):
@@ -104,7 +124,8 @@ def _save_image(image, folder, filename):
 
 
 def _link_frame(session, scenario_id, image_file, source=None):
-    """Attach a camera image to its scenario and existing response."""
+    """Attach a camera image to its scenario independently."""
+
     key = str(scenario_id)
 
     frames = session.setdefault(
@@ -118,19 +139,9 @@ def _link_frame(session, scenario_id, image_file, source=None):
             "camera_capture_sources", {}
         )[image_file] = source
 
-    linked = False
-
-    for result in session.get("results", []):
-        if result.get("scenario_id") == scenario_id:
-            result["face_image_file"] = image_file
-            result["face_image_files"] = frames.copy()
-            linked = True
-            break
-
     _backend().save_sessions()
-    return frames, linked
 
-
+    return frames, False
 
 
 
@@ -330,23 +341,26 @@ async def upload_session_frame(
     scenario_id: int = Form(...),
     frame: UploadFile = File(...)
 ):
-    """Upload and link a validated image to the active scenario."""
-    ctx = _backend()
-    session = _validate_camera_target(session_id, scenario_id)
-    image = await _read_image(frame)
+  """Upload and link an image to a previously started scenario."""
+  ctx = _backend()
+  session = _validate_camera_processing(session_id, scenario_id)
+  image = await _read_image(frame)
 
-    folder = (
+  folder = (
         ctx.ROOT / "data" / "session_frames" / session_id
     )
-    filename = f"scenario_{scenario_id}_{uuid4().hex[:8]}.jpg"
+  filename = f"scenario_{scenario_id}_{uuid4().hex[:8]}.jpg"
 
-    image_file = _save_image(image, folder, filename)
+  image_file = _save_image(image, folder, filename)
 
-    frames, linked = _link_frame(
-        session, scenario_id, image_file
-    )
+  frames, linked = _link_frame(
+    session,
+    scenario_id,
+    image_file,
+    source="NAO camera (SSH/SCP)"
+)
 
-    return {
+  return {
         "status": "success",
         "session_id": session_id,
         "scenario_id": scenario_id,
@@ -360,9 +374,10 @@ async def upload_session_frame(
 # -------------------- Real Facial Evaluation --------------------
 
 @router.post("/api/facial/evaluate")
-def evaluate_facial_frame(data: ScenarioEvent):
-    """Run ResMaskingNet without requiring a verbal response."""
-    session = _validate_camera_target(
+def evaluate_facial_frame(data: ScenarioEvent, image_file: str = None):
+    """Analyze a specific frame from a previously started scenario."""
+
+    session = _validate_camera_processing(
         data.session_id, data.scenario_id
     )
 
@@ -375,12 +390,19 @@ def evaluate_facial_frame(data: ScenarioEvent):
             404, "No captured facial frame for this scenario."
         )
 
-    image_file = frames[-1]
+    if image_file is None:
+        image_file = frames[-1]
+
+    if image_file not in frames:
+        raise HTTPException(
+            404, "Image does not belong to this scenario."
+        )
 
     try:
         observation, already_evaluated = _run_facial_analysis(
             session, data.scenario_id, image_file
         )
+
     except FacialInferenceError as error:
         raise HTTPException(
             503, str(error)

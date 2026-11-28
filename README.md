@@ -6,8 +6,7 @@ An AI-powered humanoid robot system designed to support structured emotion-recog
 
 The project combines **Human-Robot Interaction (HRI), Natural Language Processing (NLP), Computer Vision (CV), and Multimodal Large Language Models (MLLMs)** to evaluate verbal emotion identification and analyze observed facial expressions.
 
-**Status:** In Development — Local AI and backend integration validated; physical NAO end-to-end testing pending.
-
+**Status:** Integrated MVP implemented - physical NAO end-to-end validation pending.
 ## 1. Project Overview
 
 The system uses the NAO V6 humanoid robot to conduct interactive emotion-recognition sessions involving four target emotions:
@@ -295,8 +294,65 @@ The current evaluation is limited to technical prototype validation. No testing 
 - [Developer Guide](docs/CODE_WALKTHROUGH.md) — System architecture, code structure, module responsibilities, and API workflow.
 - [NAO Integration Guide](docs/NAO_INTEGRATION.md) — Robot setup, startup instructions, and integration validation.
 - [Development Progress](PROGRESS.md) — Data acquisition, backend development, completed work, and remaining tasks.
+- [motionMate Integration Guide](README_INTEGRATION.md)
 
-## 9. Project Status
+
+## 9. Quick Start - motionMate
+
+### Requirements
+
+- Physical NAO V6 robot
+- Windows PC with Python 3.11
+- Choregraphe
+- Ollama with qwen2.5vl:3b
+- Configured SSH authentication
+- External monitor
+- Local scenario images and model weights
+
+### Running the System
+
+1. Connect the physical NAO robot to the computer's network.
+2. Connect the external monitor and select Extend mode.
+3. Run `START_NAO.bat`.
+4. Wait until all services are ready.
+5. Start the interaction behavior in Choregraphe.
+6. Complete the emotion-recognition session.
+7. Review the generated session report.
+8. Run `STOP_NAO.bat` after all processing is complete.
+
+For detailed instructions, see the
+[Integration Guide](README_INTEGRATION.md).
+
+### Integration Components
+
+| File | Responsibility |
+|---|---|
+| START_NAO.ps1 | Service initialization |
+| STOP_NAO.ps1 | Service shutdown |
+| discovery_server.py | Automatic laptop discovery |
+| scenario_display.py | External monitor display |
+| interaction_server_integrated.py | Robot interaction coordination |
+| integration_bridge.py | Backend communication |
+| nao_camera.py | Physical NAO camera acquisition |
+| backend/ | AI processing and session management |
+
+### Latest Validation - November 28, 2026
+
+- External monitor display: Passed.
+- Automatic laptop discovery with Virtual NAO: Passed.
+- Four-scenario image switching: Passed.
+- Python syntax and imports: Passed.
+- Dependency consistency: Passed.
+- Background facial processing: Implemented.
+- Audio-camera synchronization: Physical validation pending.
+- Complete physical NAO session: Pending.
+
+Earlier local integration results do not establish
+the reliability of the latest physical workflow.
+
+Report compatibility with newly added session fields
+and descriptive verbal-facial comparison remain pending.
+## 10. Project Status
 
 **Current Status: Local AI and backend integration validated; physical NAO end-to-end validation pending.**
 
