@@ -1,75 +1,70 @@
+
 """Verbal answer evaluation endpoint.
 
-The MLLM classifies transcribed speech (text only); this module compares
-the predicted label with the scenario's reference label and persists
-Correct / Incorrect / Unclear.
-
-Facial expressions remain independent observations.
+Verbal correctness is independent of facial observations.
 """
 
 import requests
+
 from fastapi import APIRouter, HTTPException
 
 import backend
-from backend.schemas import ChildResponse
 
+from backend.schemas import ChildResponse
+from backend.state import SESSION_LOCK
+
+
+# ---------- Configuration ----------
 
 router = APIRouter(tags=["Verbal Emotion Evaluation"])
 
+VALID_EMOTIONS = {
+    "Happy",
+    "Sad",
+    "Angry",
+    "Neutral",
+    "Unclear"
+}
+
+_processing_attempts = set()
+
+
+# ---------- Shared Helpers ----------
 
 def _backend():
-    """Look up shared session state and the configured Qwen adapter.
-
-    Use the already loaded package module rather than recursively
-    importing it. This also preserves monkeypatched backend.app
-    aliases in offline tests.
-    """
     return backend.app
 
 
-@router.post("/api/response/submit")
-def submit_response(data: ChildResponse):
-    """Evaluate a verbal response against the scenario's reference label.
+def _validate_response(ctx, data):
 
-    Correctness depends only on the verbal classification.
-    Facial observations do not affect this evaluation.
-    """
-
-    ctx = _backend()
-
-    sessions = ctx.sessions
-    scenarios_db = ctx.scenarios_db
-    classify_emotion = ctx.classify_emotion
-    record_scenario_issue = ctx.record_scenario_issue
-    save_sessions = ctx.save_sessions
-
-    # Step 1: Validate the session.
-    session = sessions.get(data.session_id)
+    session = ctx.sessions.get(data.session_id)
 
     if session is None:
         raise HTTPException(
-            status_code=404,
-            detail="Session not found."
+            404, "Session not found."
         )
 
     if session.get("status") != "active":
         raise HTTPException(
-            status_code=409,
-            detail="Session has already ended."
+            409, "Session has already ended."
         )
 
-    # Ensure that the submitted response belongs to
-    # the currently active scenario.
-    if session.get("active_scenario_id") != data.scenario_id:
+    progress = session.get(
+        "scenario_progress", {}
+    ).get(str(data.scenario_id), {})
+
+    if (
+        session.get("active_scenario_id") != data.scenario_id
+        or progress.get("status") != "in_progress"
+    ):
         raise HTTPException(
-            status_code=409,
-            detail="Response does not match the active scenario."
+            409,
+            "Response does not match the active scenario."
         )
 
-    # Step 2: Validate the scenario.
     scenario = next(
         (
-            item for item in scenarios_db
+            item for item in ctx.scenarios_db
             if item["scenario_id"] == data.scenario_id
         ),
         None
@@ -77,79 +72,172 @@ def submit_response(data: ChildResponse):
 
     if scenario is None:
         raise HTTPException(
-            status_code=404,
-            detail="Scenario not found."
+            404, "Scenario not found."
         )
 
-    # Step 3: Validate the spoken response.
-    spoken_text = data.spoken_text.strip()
-
-    if not spoken_text:
-        raise HTTPException(
-            status_code=400,
-            detail="Response cannot be empty."
-        )
-
-    # Prevent duplicate submissions for the same attempt.
     if any(
         result["scenario_id"] == data.scenario_id
         and result.get("attempt", 1) == data.attempt
         for result in session["results"]
     ):
         raise HTTPException(
-            status_code=409,
-            detail="Response already submitted for this attempt."
+            409,
+            "Response already submitted for this attempt."
         )
 
-    # Step 4: Classify the verbal response using local Qwen.
-    # Qwen receives only spoken text, not the displayed
-    # image or its predefined reference label.
-    try:
-        predicted_emotion = classify_emotion(spoken_text)
+    return session, scenario
 
-    except (requests.RequestException, RuntimeError) as error:
-        record_scenario_issue(
-            session,
-            data.scenario_id,
-            "processing_failed"
-        )
 
-        print("MLLM classification failed:", error)
+# ---------- Verbal Answer Evaluation ----------
 
+@router.post("/api/response/submit")
+def submit_response(data: ChildResponse):
+
+    ctx = _backend()
+
+    spoken_text = data.spoken_text.strip()
+
+    if not spoken_text:
         raise HTTPException(
-            status_code=503,
-            detail="Emotion classification is unavailable."
-        ) from error
+            400, "Response cannot be empty."
+        )
 
-    # Step 5: Evaluate against the predefined image label.
-    reference_label = scenario["reference_label"]
+    attempt_key = (
+        data.session_id,
+        data.scenario_id,
+        data.attempt
+    )
 
-    if predicted_emotion == "Unclear":
-        evaluation = "Unclear"
+    # Step 1: Validate and reserve the attempt.
 
-    elif predicted_emotion == reference_label:
-        evaluation = "Correct"
+    with SESSION_LOCK:
 
-    else:
-        evaluation = "Incorrect"
+        session, scenario = _validate_response(
+            ctx, data
+        )
 
-    # Step 6: Save the verbal evaluation.
+        if attempt_key in _processing_attempts:
+            raise HTTPException(
+                409,
+                "This attempt is already being processed."
+            )
+
+        reference_label = scenario["reference_label"]
+
+        _processing_attempts.add(attempt_key)
+
+    try:
+
+        # Step 2: Classify spoken text.
+        # Do not hold the session lock during inference.
+
+        try:
+
+            predicted_emotion = ctx.classify_emotion(
+                spoken_text
+            )
+
+            if predicted_emotion not in VALID_EMOTIONS:
+                raise RuntimeError(
+                    "Invalid emotion classification."
+                )
+
+        except (
+            requests.RequestException,
+            RuntimeError
+        ) as error:
+
+            with SESSION_LOCK:
+
+                session = ctx.sessions.get(
+                    data.session_id
+                )
+
+                if (
+                    session is not None
+                    and session.get("status") == "active"
+                    and session.get("active_scenario_id")
+                    == data.scenario_id
+                ):
+
+                    ctx.record_scenario_issue(
+                        session,
+                        data.scenario_id,
+                        "processing_failed"
+                    )
+
+            print(
+                "MLLM classification failed:",
+                error,
+                flush=True
+            )
+
+            raise HTTPException(
+                503,
+                "Emotion classification is unavailable."
+            ) from error
+
+        # Step 3: Compare with the reference label.
+
+        if predicted_emotion == "Unclear":
+
+            evaluation = "Unclear"
+
+        elif predicted_emotion == reference_label:
+
+            evaluation = "Correct"
+
+        else:
+
+            evaluation = "Incorrect"
+
         result = {
-        "scenario_id": data.scenario_id,
-        "attempt": data.attempt,
-        "response_time": data.response_time,
-        "reference_label": reference_label,
-        "spoken_text": spoken_text,
-        "predicted_emotion": predicted_emotion,
-        "evaluation": evaluation
-    }
+            "scenario_id": data.scenario_id,
+            "attempt": data.attempt,
+            "response_time": data.response_time,
+            "reference_label": reference_label,
+            "spoken_text": spoken_text,
+            "predicted_emotion": predicted_emotion,
+            "evaluation": evaluation
+        }
 
-    session["results"].append(result)
-    save_sessions()
+        # Step 4: Revalidate and save the result.
 
-    return {
-        "status": "success",
-        "session_id": data.session_id,
-        "saved_result": result,
-        "total_responses": len(session["results"])
-    }
+        with SESSION_LOCK:
+
+            session, _ = _validate_response(
+                ctx, data
+            )
+
+            session["results"].append(result)
+
+            try:
+
+                ctx.save_sessions()
+
+            except Exception:
+
+                session["results"].remove(result)
+
+                raise
+
+            total_responses = len(
+                session["results"]
+            )
+
+        return {
+            "status": "success",
+            "session_id": data.session_id,
+            "saved_result": result,
+            "total_responses": total_responses
+        }
+
+    finally:
+
+        # Always release the attempt reservation.
+
+        with SESSION_LOCK:
+
+            _processing_attempts.discard(
+                attempt_key
+            )

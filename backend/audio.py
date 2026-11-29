@@ -1,52 +1,99 @@
 
-"""NAO audio API: WAV uploads, robot transfers, and Whisper evaluation.
+"""NAO audio API and verbal response integration."""
 
-The session-based workflow uses English Whisper transcription followed
-by text-only Qwen classification through the verbal response endpoint.
-
-Legacy upload and SCP endpoints remain available for compatibility.
-"""
-
-import glob
 import os
-import re
+import json
+import wave
+import math
 import subprocess
-from datetime import datetime
+
+from io import BytesIO
 from pathlib import Path
+from threading import Lock
 from uuid import uuid4
 
-from fastapi import APIRouter, File, Form, HTTPException, UploadFile
+from fastapi import (
+    APIRouter,
+    File,
+    Form,
+    HTTPException,
+    UploadFile
+)
 
 import backend
-from backend.transcribe_audio import model as whisper_model
-from backend.transcribe_audio import transcribe_audio
 
+from backend.state import SESSION_LOCK
+
+from backend.transcribe_audio import (
+    model as whisper_model,
+    transcribe_audio
+)
+
+
+# ---------- Configuration ----------
 
 router = APIRouter(tags=["Audio / Speech-to-Text"])
 
 MAX_AUDIO_BYTES = 20 * 1024 * 1024
+
 SCP_TIMEOUT = 60
 
+_whisper_lock = Lock()
+
+_processing_audio = set()
+
+
+# ---------- Shared Helpers ----------
 
 def _backend():
-    """Access shared state without triggering circular imports."""
     return backend.app
 
 
-def _read_wav(audio: UploadFile):
-    """Read a bounded WAV upload and validate its container header."""
-    if not (audio.filename or "").lower().endswith(".wav"):
-        raise HTTPException(
-            status_code=400,
-            detail="Only WAV audio files are supported."
-        )
+def load_nao_ip():
 
-    data = audio.file.read(MAX_AUDIO_BYTES + 1)
+    env_ip = os.environ.get(
+        "NAO_IP", ""
+    ).strip()
 
-    if not data or len(data) > MAX_AUDIO_BYTES:
+    if env_ip:
+        return env_ip
+
+    config_path = (
+        _backend().ROOT
+        / "nao_connection.json"
+    )
+
+    if config_path.is_file():
+
+        try:
+
+            with config_path.open(
+                "r",
+                encoding="utf-8-sig"
+            ) as file:
+
+                return json.load(file).get(
+                    "nao_ip"
+                )
+
+        except (OSError, ValueError):
+            return None
+
+    return None
+
+
+# ---------- WAV Validation ----------
+
+def _validate_wav(data):
+
+    if (
+        not data
+        or len(data) > MAX_AUDIO_BYTES
+    ):
+
         raise HTTPException(
-            status_code=400,
-            detail="Audio must be non-empty and at most 20 MB."
+            400,
+            "Audio must be non-empty and at most 20 MB."
         )
 
     if (
@@ -54,100 +101,301 @@ def _read_wav(audio: UploadFile):
         or data[:4] != b"RIFF"
         or data[8:12] != b"WAVE"
     ):
+
         raise HTTPException(
-            status_code=400,
-            detail="Invalid WAV file."
+            400,
+            "Invalid WAV file."
         )
 
-    return data
+    try:
 
+        with wave.open(
+            BytesIO(data), "rb"
+        ) as recording:
 
-@router.post("/api/audio/upload")
-async def upload_nao_audio(audio: UploadFile = File(...)):
-    """Save and transcribe a standalone WAV upload.
+            channels = recording.getnchannels()
 
-    This legacy endpoint is not linked to a training session.
-    Its transcription helper retains its existing language settings.
-    """
-    transcribe = _backend().transcribe_audio
+            sample_rate = recording.getframerate()
 
-    folder = Path("data/nao_audio")
-    folder.mkdir(parents=True, exist_ok=True)
+            sample_width = recording.getsampwidth()
 
-    timestamp = datetime.now().strftime("%Y%m%d_%H%M%S_%f")
+            frame_count = recording.getnframes()
 
-    audio_path = folder / f"response_{timestamp}.wav"
-    text_path = folder / f"response_{timestamp}.txt"
+            if (
+                channels <= 0
+                or sample_rate <= 0
+                or sample_width <= 0
+                or frame_count <= 0
+            ):
 
-    # The legacy endpoint also uses bounded WAV validation.
-    audio_data = await audio.read(MAX_AUDIO_BYTES + 1)
+                raise ValueError(
+                    "Invalid WAV parameters."
+                )
 
-    if not audio_data or len(audio_data) > MAX_AUDIO_BYTES:
+            frames = recording.readframes(
+                frame_count
+            )
+
+            expected_bytes = (
+                frame_count
+                * channels
+                * sample_width
+            )
+
+            if len(frames) != expected_bytes:
+
+                raise ValueError(
+                    "Incomplete WAV recording."
+                )
+
+    except (
+        wave.Error,
+        EOFError,
+        ValueError
+    ) as error:
+
         raise HTTPException(
-            status_code=400,
-            detail="Audio must be non-empty and at most 20 MB."
+            400,
+            "Invalid or incomplete WAV recording."
+        ) from error
+
+    return {
+        "channels": channels,
+        "sample_rate": sample_rate,
+        "sample_width": sample_width,
+        "duration": frame_count / sample_rate
+    }
+
+
+def _read_wav(audio):
+
+    filename = audio.filename or ""
+
+    if not filename.lower().endswith(".wav"):
+
+        raise HTTPException(
+            400,
+            "Only WAV audio files are supported."
         )
+
+    data = audio.file.read(
+        MAX_AUDIO_BYTES + 1
+    )
+
+    metadata = _validate_wav(data)
+
+    return data, metadata
+
+
+# ---------- Session Validation ----------
+
+def _validate_audio_target(
+    ctx,
+    session_id,
+    scenario_id,
+    attempt
+):
+
+    session = ctx.sessions.get(
+        session_id
+    )
+
+    if session is None:
+
+        raise HTTPException(
+            404,
+            "Session not found."
+        )
+
+    if session.get("status") != "active":
+
+        raise HTTPException(
+            409,
+            "Session has already ended."
+        )
+
+    if not any(
+        item["scenario_id"] == scenario_id
+        for item in ctx.scenarios_db
+    ):
+
+        raise HTTPException(
+            404,
+            "Scenario not found."
+        )
+
+    progress = session.get(
+        "scenario_progress", {}
+    ).get(str(scenario_id), {})
 
     if (
-        len(audio_data) < 12
-        or audio_data[:4] != b"RIFF"
-        or audio_data[8:12] != b"WAVE"
+        session.get("active_scenario_id") != scenario_id
+        or progress.get("status") != "in_progress"
     ):
+
         raise HTTPException(
-            status_code=400,
-            detail="Invalid WAV file."
+            409,
+            "Audio does not match the active scenario."
         )
+
+    if any(
+        result["scenario_id"] == scenario_id
+        and result.get("attempt", 1) == attempt
+        for result in session["results"]
+    ):
+
+        raise HTTPException(
+            409,
+            "Response already submitted for this attempt."
+        )
+
+    return session
+
+
+def _record_audio_issue(
+    ctx,
+    session_id,
+    scenario_id,
+    reason
+):
+
+    with SESSION_LOCK:
+
+        session = ctx.sessions.get(
+            session_id
+        )
+
+        if (
+            session is not None
+            and session.get("status") == "active"
+            and session.get("active_scenario_id")
+            == scenario_id
+        ):
+
+            ctx.record_scenario_issue(
+                session,
+                scenario_id,
+                reason
+            )
+
+
+# ---------- Standalone Audio Upload ----------
+
+@router.post("/api/audio/upload")
+def upload_nao_audio(
+    audio: UploadFile = File(...)
+):
+
+    ctx = _backend()
+
+    audio_data, metadata = _read_wav(audio)
+
+    folder = (
+        ctx.ROOT
+        / "data"
+        / "nao_audio"
+    )
+
+    folder.mkdir(
+        parents=True,
+        exist_ok=True
+    )
+
+    recording_id = uuid4().hex
+
+    audio_path = (
+        folder
+        / f"response_{recording_id}.wav"
+    )
+
+    text_path = (
+        folder
+        / f"response_{recording_id}.txt"
+    )
 
     audio_path.write_bytes(audio_data)
 
     try:
-        transcript = transcribe(str(audio_path))
-    except Exception as error:
-        audio_path.unlink(missing_ok=True)
-        raise HTTPException(
-            status_code=500,
-            detail="Audio transcription failed."
-        ) from error
 
-    text_path.write_text(transcript, encoding="utf-8")
+        with _whisper_lock:
+
+            transcript = ctx.transcribe_audio(
+                str(audio_path)
+            )
+
+        if not isinstance(transcript, str):
+
+            raise RuntimeError(
+                "Invalid transcription output."
+            )
+
+        transcript = transcript.strip()
+
+        text_path.write_text(
+            transcript,
+            encoding="utf-8"
+        )
+
+    except Exception as error:
+
+        audio_path.unlink(missing_ok=True)
+
+        text_path.unlink(missing_ok=True)
+
+        raise HTTPException(
+            500,
+            "Audio transcription failed."
+        ) from error
 
     return {
         "status": "success",
         "message": "NAO audio saved and transcribed successfully",
         "audio_file": str(audio_path),
         "text_file": str(text_path),
-        "transcript": transcript
+        "transcript": transcript,
+        "audio_metadata": metadata
     }
 
 
+# ---------- Legacy NAO Audio Transfer ----------
+
 @router.post("/api/audio/capture")
 def capture_nao_audio():
-    """Copy a pre-recorded WAV file from NAO using SCP.
 
-    NAO_IP may be supplied as an environment variable.
-    The previous IP remains a fallback for legacy usage.
-    """
-    nao_ip = os.environ.get("NAO_IP", "169.254.247.199")
-    remote_audio = "/home/nao/recordings/microphones/response.wav"
+    ctx = _backend()
 
-    folder = Path("data/nao_audio")
-    folder.mkdir(parents=True, exist_ok=True)
+    nao_ip = load_nao_ip()
 
-    numbers = []
+    if not nao_ip:
 
-    for path in glob.glob(str(folder / "response_*.wav")):
-        match = re.fullmatch(
-            r"response_(\d+)\.wav",
-            Path(path).name
+        raise HTTPException(
+            503,
+            "NAO IP is not configured."
         )
 
-        if match:
-            numbers.append(int(match.group(1)))
+    remote_audio = (
+        "/home/nao/recordings/"
+        "microphones/response.wav"
+    )
 
-    next_number = max(numbers, default=0) + 1
-    audio_path = folder / f"response_{next_number}.wav"
+    folder = (
+        ctx.ROOT
+        / "data"
+        / "nao_audio"
+    )
+
+    folder.mkdir(
+        parents=True,
+        exist_ok=True
+    )
+
+    audio_path = (
+        folder
+        / f"response_{uuid4().hex}.wav"
+    )
 
     try:
+
         subprocess.run(
             [
                 "scp",
@@ -161,22 +409,45 @@ def capture_nao_audio():
         )
 
     except (
-        subprocess.CalledProcessError,
-        subprocess.TimeoutExpired,
+        subprocess.SubprocessError,
         OSError
     ) as error:
+
         audio_path.unlink(missing_ok=True)
+
         raise HTTPException(
-            status_code=502,
-            detail="Failed to download audio from NAO."
+            502,
+            "Failed to download audio from NAO."
+        ) from error
+
+    try:
+
+        with audio_path.open("rb") as file:
+
+            data = file.read(
+                MAX_AUDIO_BYTES + 1
+            )
+
+        metadata = _validate_wav(data)
+
+    except (HTTPException, OSError) as error:
+
+        audio_path.unlink(missing_ok=True)
+
+        raise HTTPException(
+            502,
+            "NAO returned an invalid audio recording."
         ) from error
 
     return {
         "status": "success",
         "message": "NAO audio downloaded successfully",
-        "audio_file": str(audio_path)
+        "audio_file": str(audio_path),
+        "audio_metadata": metadata
     }
 
+
+# ---------- Session Audio Evaluation ----------
 
 @router.post("/api/audio/evaluate")
 def evaluate_audio(
@@ -186,102 +457,146 @@ def evaluate_audio(
     attempt: int = Form(1, ge=1),
     response_time: float | None = Form(None, ge=0)
 ):
-    """Transcribe an active scenario's WAV and evaluate its verbal answer."""
+
     ctx = _backend()
 
-    session = ctx.sessions.get(session_id)
+    if response_time is not None:
 
-    if session is None:
-        raise HTTPException(
-            status_code=404,
-            detail="Session not found."
-        )
+        if (
+            not math.isfinite(response_time)
+            or response_time < 0
+        ):
 
-    if session.get("status") != "active":
-        raise HTTPException(
-            status_code=409,
-            detail="Session has already ended."
-        )
+            raise HTTPException(
+                400,
+                "Invalid response time."
+            )
 
-    if not any(
-        item["scenario_id"] == scenario_id
-        for item in ctx.scenarios_db
-    ):
-        raise HTTPException(
-            status_code=404,
-            detail="Scenario not found."
-        )
-
-    # Reject mismatched or inactive scenarios before running Whisper.
-    if (
-        session.get("active_scenario_id") != scenario_id
-        or session.get("scenario_progress", {})
-            .get(str(scenario_id), {})
-            .get("status") != "in_progress"
-    ):
-        raise HTTPException(
-            status_code=409,
-            detail="Audio does not match the active scenario."
-        )
-
-    if any(
-        result["scenario_id"] == scenario_id
-        and result.get("attempt", 1) == attempt
-        for result in session["results"]
-    ):
-        raise HTTPException(
-            status_code=409,
-            detail="Response already submitted for this attempt."
-        )
-    audio_data = _read_wav(audio)
-
-    audio_folder = (
-        ctx.ROOT / "data" / "session_audio" / session_id
+    attempt_key = (
+        session_id,
+        scenario_id,
+        attempt
     )
-    audio_folder.mkdir(parents=True, exist_ok=True)
 
-    audio_path = (
-        audio_folder
-        / f"scenario_{scenario_id}_{uuid4().hex[:8]}.wav"
-    )
-    audio_path.write_bytes(audio_data)
+    # Validate and reserve the audio attempt.
 
-    # Step 1: Whisper converts speech to English text.
+    with SESSION_LOCK:
+
+        _validate_audio_target(
+            ctx,
+            session_id,
+            scenario_id,
+            attempt
+        )
+
+        if attempt_key in _processing_audio:
+
+            raise HTTPException(
+                409,
+                "Audio attempt is already being processed."
+            )
+
+        _processing_audio.add(
+            attempt_key
+        )
+
+    audio_path = None
+
+    response_saved = False
+
     try:
-        whisper_result = ctx.whisper_model.transcribe(
-            str(audio_path),
-            language="en",
-            fp16=False
-        )
-        transcript = whisper_result["text"].strip()
 
-    except Exception as error:
-        ctx.record_scenario_issue(
-            session, scenario_id, "transcription_failed"
-        )
-        audio_path.unlink(missing_ok=True)
+        # Step 1: Validate the WAV file.
 
-        raise HTTPException(
-            status_code=500,
-            detail="Audio transcription failed."
-        ) from error
-
-    if not transcript:
-        ctx.record_scenario_issue(
-            session, scenario_id, "no_speech_recognized"
-        )
-        audio_path.unlink(missing_ok=True)
-
-        raise HTTPException(
-            status_code=422,
-            detail="No speech was recognized."
+        audio_data, metadata = _read_wav(
+            audio
         )
 
-    # Step 2: Send text only to Qwen and compare its predicted
-    # emotion against the predefined scenario reference label.
-    try:
+        audio_folder = (
+            ctx.ROOT
+            / "data"
+            / "session_audio"
+            / session_id
+        )
+
+        audio_folder.mkdir(
+            parents=True,
+            exist_ok=True
+        )
+
+        audio_path = (
+            audio_folder
+            / (
+                f"scenario_{scenario_id}_"
+                f"attempt_{attempt}_"
+                f"{uuid4().hex}.wav"
+            )
+        )
+
+        audio_path.write_bytes(
+            audio_data
+        )
+
+        print(
+            "[AUDIO]",
+            f"Scenario: {scenario_id}",
+            f"Attempt: {attempt}",
+            f"Duration: {metadata['duration']:.2f}s",
+            flush=True
+        )
+
+        # Step 2: Whisper speech-to-text.
+        # Keep inference outside SESSION_LOCK.
+
+        try:
+
+            with _whisper_lock:
+
+                whisper_result = (
+                    ctx.whisper_model.transcribe(
+                        str(audio_path),
+                        language="en",
+                        fp16=False
+                    )
+                )
+
+            transcript = whisper_result[
+                "text"
+            ].strip()
+
+        except Exception as error:
+
+            _record_audio_issue(
+                ctx,
+                session_id,
+                scenario_id,
+                "transcription_failed"
+            )
+
+            raise HTTPException(
+                500,
+                "Audio transcription failed."
+            ) from error
+
+        if not transcript:
+
+            _record_audio_issue(
+                ctx,
+                session_id,
+                scenario_id,
+                "no_speech_recognized"
+            )
+
+            raise HTTPException(
+                422,
+                "No speech was recognized."
+            )
+
+        # Step 3: Evaluate the verbal response
+        # through the existing Qwen integration.
+
         response = ctx.submit_response(
-                      ctx.ChildResponse(
+            ctx.ChildResponse(
                 session_id=session_id,
                 scenario_id=scenario_id,
                 spoken_text=transcript,
@@ -290,16 +605,83 @@ def evaluate_audio(
             )
         )
 
-    except HTTPException:
-        audio_path.unlink(missing_ok=True)
-        raise
+        response_saved = True
 
-    # Step 3: Attach the audio source to the saved verbal result.
-    relative_audio_path = audio_path.relative_to(ctx.ROOT)
+        # Step 4: Attach the audio source.
 
-    response["saved_result"]["audio_file"] = (
-        relative_audio_path.as_posix()
-    )
+        relative_audio_path = (
+            audio_path
+            .relative_to(ctx.ROOT)
+            .as_posix()
+        )
 
-    ctx.save_sessions()
-    return response
+        with SESSION_LOCK:
+
+            session = ctx.sessions.get(
+                session_id
+            )
+
+            if session is None:
+
+                raise HTTPException(
+                    409,
+                    "Session is no longer available."
+                )
+
+            saved_result = next(
+                (
+                    result
+                    for result in session["results"]
+                    if (
+                        result["scenario_id"]
+                        == scenario_id
+
+                        and result.get("attempt", 1)
+                        == attempt
+                    )
+                ),
+                None
+            )
+
+            if saved_result is None:
+
+                raise HTTPException(
+                    500,
+                    "Saved verbal result was not found."
+                )
+
+            saved_result["audio_file"] = (
+                relative_audio_path
+            )
+
+            saved_result["audio_metadata"] = (
+                metadata
+            )
+
+            ctx.save_sessions()
+
+            response["saved_result"] = (
+                saved_result.copy()
+            )
+
+        return response
+
+    finally:
+
+        # Remove unsuccessful recordings only.
+        # Preserve audio if a verbal result was saved.
+
+        if (
+            audio_path is not None
+            and not response_saved
+        ):
+
+            audio_path.unlink(
+                missing_ok=True
+            )
+
+        with SESSION_LOCK:
+
+            _processing_audio.discard(
+                attempt_key
+            )

@@ -1,7 +1,12 @@
-"""Connect NAO interaction server to FastAPI."""
+
+"""Integration bridge between physical NAO and FastAPI."""
 
 import requests
+
 from pathlib import Path
+
+
+# ---------- Configuration ----------
 
 API_URL = "http://127.0.0.1:8000"
 
@@ -13,24 +18,32 @@ QUESTION_MAP = {
 }
 
 
-# ---------- API Communication ----------
+# ---------- Backend Communication ----------
 
 def backend_request(method, endpoint, **kwargs):
+
     response = requests.request(
         method,
         API_URL + endpoint,
         timeout=kwargs.pop("timeout", 30),
         **kwargs
     )
+
     response.raise_for_status()
+
     return response.json()
 
 
 def check_backend():
-    return backend_request("GET", "/")
+
+    return backend_request(
+        "GET",
+        "/"
+    )
 
 
 def scenario_data(session_id, question):
+
     return {
         "session_id": session_id,
         "scenario_id": QUESTION_MAP[question]
@@ -40,199 +53,401 @@ def scenario_data(session_id, question):
 # ---------- Session Management ----------
 
 def start_session():
+
     return backend_request(
-        "POST", "/api/session/start"
+        "POST",
+        "/api/session/start"
     )["session_id"]
 
 
 def start_scenario(session_id, question):
+
     return backend_request(
-        "POST", "/api/scenario/start",
-        json=scenario_data(session_id, question)
+        "POST",
+        "/api/scenario/start",
+        json=scenario_data(
+            session_id,
+            question
+        )
     )
 
 
 def complete_scenario(session_id, question):
+
     return backend_request(
-        "POST", "/api/scenario/complete",
-        json=scenario_data(session_id, question)
+        "POST",
+        "/api/scenario/complete",
+        json=scenario_data(
+            session_id,
+            question
+        )
     )
 
 
 def end_session(session_id, reason=None):
+
+    data = {
+        "session_id": session_id
+    }
+
+    if reason is not None:
+        data["reason"] = reason
+
     return backend_request(
-        "POST", "/api/session/end",
-        json={
-            "session_id": session_id,
-            "reason": reason
-        }
+        "POST",
+        "/api/session/end",
+        json=data
     )
 
 
 def get_report(session_id):
+
     return backend_request(
-        "GET", f"/api/session/{session_id}/report"
+        "GET",
+        f"/api/session/{session_id}/report"
     )
 
 
-# ---------- Audio Evaluation ----------
+# ---------- Audio Processing ----------
 
 def evaluate_audio(
-    session_id, question, audio_path,
-    attempt=1, response_time=None
+    session_id,
+    question,
+    audio_path,
+    attempt=1,
+    response_time=None
 ):
+
     audio_path = Path(audio_path)
 
-    data = scenario_data(session_id, question)
+    data = scenario_data(
+        session_id,
+        question
+    )
+
     data["attempt"] = attempt
 
     if response_time is not None:
+
         data["response_time"] = response_time
 
     with audio_path.open("rb") as audio:
+
         return backend_request(
-            "POST", "/api/audio/evaluate",
+            "POST",
+            "/api/audio/evaluate",
             data=data,
-            files={"audio": (audio_path.name, audio, "audio/wav")},
+            files={
+                "audio": (
+                    audio_path.name,
+                    audio,
+                    "audio/wav"
+                )
+            },
             timeout=360
         )
 
 
 def transcribe_confirmation(audio_path):
+
     audio_path = Path(audio_path)
 
     with audio_path.open("rb") as audio:
-        response = backend_request(
-            "POST", "/api/audio/upload",
-            files={"audio": (audio_path.name, audio, "audio/wav")},
+
+        result = backend_request(
+            "POST",
+            "/api/audio/upload",
+            files={
+                "audio": (
+                    audio_path.name,
+                    audio,
+                    "audio/wav"
+                )
+            },
             timeout=360
         )
 
-    return response["transcript"]
+    return result["transcript"]
 
 
-# ---------- Interaction Logging ----------
+# ---------- No Response ----------
 
-def log_no_response(session_id, question, attempt):
-    return backend_request(
-        "POST", "/api/scenario/recovery",
-        json={
-            **scenario_data(session_id, question),
-            "attempt": attempt,
-            "action": "retry",
-            "reason": "no_response"
-        }
+def log_no_response(
+    session_id,
+    question,
+    attempt
+):
+
+    data = scenario_data(
+        session_id,
+        question
     )
 
+    data.update(
+        attempt=attempt,
+        action="retry",
+        reason="no_response"
+    )
+
+    return backend_request(
+        "POST",
+        "/api/scenario/recovery",
+        json=data
+    )
+
+
+# ---------- Confirmation ----------
 
 def log_confirmation(
-    session_id, question, attempt,
-    confirmation, transcript=""
+    session_id,
+    question,
+    attempt,
+    confirmation,
+    transcript
 ):
+
+    data = scenario_data(
+        session_id,
+        question
+    )
+
+    data.update(
+        attempt=attempt,
+        confirmation=confirmation,
+        transcript=transcript
+    )
+
     return backend_request(
-        "POST", "/api/confirmation/log",
-        json={
-            **scenario_data(session_id, question),
-            "attempt": attempt,
-            "confirmation": confirmation,
-            "transcript": transcript
-        }
+        "POST",
+        "/api/confirmation/log",
+        json=data
     )
 
 
-def log_camera_issue(session_id, question, stage, reason):
+# ---------- Camera Error Logging ----------
+
+def log_camera_issue(
+    session_id,
+    question,
+    stage,
+    reason
+):
+
+    data = scenario_data(
+        session_id,
+        question
+    )
+
+    data.update(
+        stage=stage,
+        reason=str(reason)
+    )
+
     return backend_request(
-        "POST", "/api/camera/issue",
-        json={
-            **scenario_data(session_id, question),
-            "stage": stage,
-            "reason": str(reason)
-        }
+        "POST",
+        "/api/camera/issue",
+        json=data
     )
 
 
-def safe_log_camera_issue(session_id, question, stage, reason):
+def safe_log_camera_issue(
+    session_id,
+    question,
+    stage,
+    reason
+):
+
     try:
-        log_camera_issue(session_id, question, stage, reason)
+
+        return log_camera_issue(
+            session_id,
+            question,
+            stage,
+            reason
+        )
+
     except requests.RequestException as error:
-        print("[CAMERA] Could not save issue:", error, flush=True)
 
-
-# ---------- Facial Expression Processing ----------
-
-def upload_frame(session_id, question, image_path):
-    image_path = Path(image_path)
-
-    with image_path.open("rb") as frame:
-        return backend_request(
-            "POST", "/api/camera/session-frame",
-            data=scenario_data(session_id, question),
-            files={"frame": (image_path.name, frame, "image/jpeg")}
+        print(
+            "[CAMERA] Issue logging failed:",
+            error,
+            flush=True
         )
 
 
-def evaluate_face(session_id, question, image_file):
+# ---------- Camera Upload ----------
+
+def upload_frame(
+    session_id,
+    question,
+    image_path
+):
+
+    image_path = Path(image_path)
+
+    with image_path.open("rb") as frame:
+
+        return backend_request(
+            "POST",
+            "/api/camera/session-frame",
+            data=scenario_data(
+                session_id,
+                question
+            ),
+            files={
+                "frame": (
+                    image_path.name,
+                    frame,
+                    "image/jpeg"
+                )
+            },
+            timeout=120
+        )
+
+
+# ---------- Facial Expression Analysis ----------
+
+def evaluate_face(
+    session_id,
+    question,
+    image_file
+):
+
     return backend_request(
-        "POST", "/api/facial/evaluate",
-        json=scenario_data(session_id, question),
-        params={"image_file": image_file},
+        "POST",
+        "/api/facial/evaluate",
+        json=scenario_data(
+            session_id,
+            question
+        ),
+        params={
+            "image_file": image_file
+        },
         timeout=120
     )
 
 
-def process_camera_frames(session_id, question, image_paths):
-    results = []
+# ---------- Camera Processing Pipeline ----------
 
-    for image_path in image_paths:
-        image_path = Path(image_path)
-        result = {"local_file": str(image_path)}
+def process_camera_frames(
+    session_id,
+    question,
+    image_paths
+):
+
+    """Process each distinct local image independently."""
+
+    results = []
+    seen = set()
+
+    for path in image_paths:
+
+        path = Path(path).resolve()
+
+        # Prevent duplicate processing within this batch.
+        if path in seen:
+            continue
+
+        seen.add(path)
+
+        result = {
+            "local_file": path.name
+        }
+
+        # Upload image.
 
         try:
-            uploaded = upload_frame(
-                session_id, question, image_path
-            )
-            result["image_file"] = uploaded["image_file"]
 
-        except (requests.RequestException, OSError) as error:
-            result["status"] = "Upload failed"
+            uploaded = upload_frame(
+                session_id,
+                question,
+                path
+            )
+
+            result["image_file"] = (
+                uploaded["image_file"]
+            )
+
+        except (
+            requests.RequestException,
+            OSError,
+            KeyError,
+            ValueError
+        ) as error:
+
+            result.update(
+                status="Upload failed",
+                error=str(error)
+            )
 
             safe_log_camera_issue(
-                session_id, question, "upload", error
+                session_id,
+                question,
+                "upload",
+                f"{path.name}: {error}"
             )
 
             results.append(result)
+
             continue
 
+        # Analyze the specific uploaded image.
+
         try:
+
             evaluation = evaluate_face(
                 session_id,
-                  question,
+                question,
                 result["image_file"]
-                )
-            result["status"] = "Analyzed"
-            result["facial_result"] = evaluation["facial_result"]
-
-        except requests.RequestException as error:
-            response = getattr(error, "response", None)
-
-            if response is not None and response.status_code == 422:
-                result["status"] = "Analysis unavailable"
-            else:
-                result["status"] = "Analysis failed"
-
-            safe_log_camera_issue(
-                session_id, question, "analysis", error
             )
 
-        results.append(result)
+            result.update(
+                status="Analyzed",
+                facial_result=evaluation["facial_result"]
+            )
+
+        except (
+            requests.RequestException,
+            KeyError,
+            ValueError
+        ) as error:
+
+            status = "Analysis failed"
+
+            if (
+                isinstance(error, requests.HTTPError)
+                and error.response is not None
+                and error.response.status_code == 422
+            ):
+
+                status = "Analysis unavailable"
+
+            result.update(
+                status=status,
+                error=str(error)
+            )
+
+            safe_log_camera_issue(
+                session_id,
+                question,
+                "analysis",
+                f"{path.name}: {error}"
+            )
 
         print(
-            "[CAMERA]", image_path.name,
-            result["status"], flush=True
+            "[CAMERA]",
+            path.name,
+            result["status"],
+            flush=True
         )
+
+        results.append(result)
 
     return results
 
 
+# ---------- Backend Connection Test ----------
+
 if __name__ == "__main__":
+
     print(check_backend())

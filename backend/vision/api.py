@@ -1,43 +1,58 @@
-from .facial_service import (
-    _facial_lock,
-    _observations,
-    _run_facial_analysis,
-)
 
-"""NAO camera API and independent facial emotion observations.
+"""NAO camera API and independent facial emotion observations."""
 
-Supports standalone images, session-linked images, live RGB frames,
-and ResMaskingNet evaluation. Facial observations never affect
-verbal answer correctness.
-"""
+import threading
+
 from datetime import datetime, timezone
-from io import BytesIO
 from pathlib import Path
 from uuid import uuid4
 
-from fastapi import APIRouter, BackgroundTasks, File, Form, HTTPException, UploadFile
+from fastapi import (
+    APIRouter,
+    BackgroundTasks,
+    File,
+    Form,
+    HTTPException,
+    UploadFile
+)
+
 from PIL import Image
 
 import backend
-from backend.facial_classifier import FacialInferenceError, classify_facial_frame
+
+from backend.facial_classifier import (
+    FacialInferenceError,
+    classify_facial_frame
+
+)
 from backend.schemas import FacialResult, ScenarioEvent
 
 from .camera_utils import read_image as _read_image
 from .camera_utils import save_image
 
+from .facial_service import (
+    _facial_lock,
+    _observations,
+    _run_facial_analysis
+)
+
+
+# ---------- Configuration ----------
+
 router = APIRouter(tags=["Camera / Computer Vision"])
+
+MAX_FRAMES_PER_SCENARIO = 4
 
 MAX_IMAGE_BYTES = 10 * 1024 * 1024
 MAX_IMAGE_PIXELS = 20_000_000
 MAX_RAW_PIXELS = 3_000_000
 
-# One camera target per backend process.
 _camera_target = None
 
-# Prevent duplicate inference and observation writes within one process.
+_frame_lock = threading.RLock()
 
 
-# -------------------- Shared Helpers --------------------
+# ---------- Shared Helpers ----------
 
 def _backend():
     return backend.app
@@ -48,53 +63,65 @@ def _now():
 
 
 def _get_session(session_id, require_active=True):
+
     session = _backend().sessions.get(session_id)
 
     if session is None:
-        raise HTTPException(404, "Session not found.")
-
-    if require_active and session.get("status") != "active":
-        raise HTTPException(409, "Session is not active.")
-
-    return session
-
-
-def _validate_camera_target(session_id, scenario_id):
-    """Require the requested scenario to be active."""
-    ctx = _backend()
-    session = _get_session(session_id)
-
-    if not any(
-        item.get("scenario_id") == scenario_id
-        for item in ctx.scenarios_db
-    ):
-        raise HTTPException(404, "Scenario not found.")
+        raise HTTPException(
+            404, "Session not found."
+        )
 
     if (
-        session.get("active_scenario_id") != scenario_id
-        or session.get("scenario_progress", {})
-            .get(str(scenario_id), {})
-            .get("status") != "in_progress"
+        require_active
+        and session.get("status") != "active"
     ):
         raise HTTPException(
-            409,
-            "Camera target does not match the active scenario. "
-            "Rebind the camera."
+            409, "Session is not active."
         )
 
     return session
 
-def _validate_camera_processing(session_id, scenario_id):
-    """Allow delayed processing of previously started scenarios."""
 
-    ctx = _backend()
-    session = _get_session(session_id)
+def _validate_scenario(scenario_id):
 
     if not any(
         item.get("scenario_id") == scenario_id
-        for item in ctx.scenarios_db
+        for item in _backend().scenarios_db
     ):
-        raise HTTPException(404, "Scenario not found.")
+        raise HTTPException(
+            404, "Scenario not found."
+        )
+
+
+def _validate_camera_target(session_id, scenario_id):
+
+    session = _get_session(session_id)
+
+    _validate_scenario(scenario_id)
+
+    progress = session.get(
+        "scenario_progress", {}
+    ).get(str(scenario_id), {})
+
+    if (
+        session.get("active_scenario_id") != scenario_id
+        or progress.get("status") != "in_progress"
+    ):
+        raise HTTPException(
+            409,
+            "Camera target does not match the active scenario."
+        )
+
+    return session
+
+
+def _validate_camera_processing(session_id, scenario_id):
+
+    """Allow delayed processing of previously started scenarios."""
+
+    session = _get_session(session_id)
+
+    _validate_scenario(scenario_id)
 
     progress = session.get(
         "scenario_progress", {}
@@ -114,7 +141,7 @@ def _validate_camera_processing(session_id, scenario_id):
 
 
 def _save_image(image, folder, filename):
-    """Save an image using the shared camera utility."""
+
     return save_image(
         image,
         folder,
@@ -123,44 +150,156 @@ def _save_image(image, folder, filename):
     )
 
 
-def _link_frame(session, scenario_id, image_file, source=None):
-    """Attach a camera image to its scenario independently."""
+def _get_frames(session, scenario_id):
 
-    key = str(scenario_id)
-
-    frames = session.setdefault(
+    return session.setdefault(
         "captured_frames", {}
-    ).setdefault(key, [])
+    ).setdefault(
+        str(scenario_id), []
+    )
 
-    frames.append(image_file)
 
-    if source is not None:
+def _check_frame_limit(session, scenario_id):
+
+    frames = _get_frames(
+        session,
+        scenario_id
+    )
+
+    if len(frames) >= MAX_FRAMES_PER_SCENARIO:
+
+        raise HTTPException(
+            409,
+            f"Maximum of {MAX_FRAMES_PER_SCENARIO} "
+            "frames per scenario reached."
+        )
+
+    return frames
+
+
+def _set_analysis_status(session, image_file, status):
+
+    with _frame_lock:
+
         session.setdefault(
+            "camera_analysis_status", {}
+        )[image_file] = status
+
+        _backend().save_sessions()
+
+
+def _save_session_frame(
+    session_id,
+    scenario_id,
+    image,
+    source,
+    require_current=False
+):
+
+    """Validate, save and link one frame atomically for camera uploads."""
+
+    ctx = _backend()
+
+    with _frame_lock:
+
+        if require_current:
+
+            session = _validate_camera_target(
+                session_id,
+                scenario_id
+            )
+
+        else:
+
+            session = _validate_camera_processing(
+                session_id,
+                scenario_id
+            )
+
+        frames = _check_frame_limit(
+            session,
+            scenario_id
+        )
+
+        folder = (
+            ctx.ROOT
+            / "data"
+            / "session_frames"
+            / session_id
+        )
+
+        filename = (
+            f"scenario_{scenario_id}_"
+            f"{uuid4().hex}.jpg"
+        )
+
+        image_file = _save_image(
+            image,
+            folder,
+            filename
+        )
+
+        frames.append(image_file)
+
+        sources = session.setdefault(
             "camera_capture_sources", {}
-        )[image_file] = source
+        )
 
-    _backend().save_sessions()
+        statuses = session.setdefault(
+            "camera_analysis_status", {}
+        )
 
-    return frames, False
+        sources[image_file] = source
+        statuses[image_file] = "Pending"
+
+        try:
+
+            ctx.save_sessions()
+
+        except Exception:
+
+            frames.remove(image_file)
+
+            sources.pop(image_file, None)
+            statuses.pop(image_file, None)
+
+            try:
+
+                saved_path = (
+                    ctx.ROOT / image_file
+                ).resolve()
+
+                if saved_path.parent == folder.resolve():
+                    saved_path.unlink(missing_ok=True)
+
+            except OSError:
+                pass
+
+            raise
+
+        total_frames = len(frames)
+
+    return image_file, total_frames
 
 
-
-
-
-
-
-
-
-
-# -------------------- Camera Binding --------------------
+# ---------- Camera Binding ----------
 
 @router.post("/api/camera/target")
 def set_camera_target(data: ScenarioEvent):
-    """Bind incoming live NAO frames to an active scenario."""
-    _validate_camera_target(data.session_id, data.scenario_id)
 
     global _camera_target
-    _camera_target = (data.session_id, data.scenario_id)
+
+    with _frame_lock:
+
+        _validate_camera_target(
+            data.session_id,
+            data.scenario_id
+        )
+
+        _camera_target = (
+            data.session_id,
+            data.scenario_id
+        )
 
     return {
         "status": "success",
@@ -172,9 +311,12 @@ def set_camera_target(data: ScenarioEvent):
 
 @router.delete("/api/camera/target")
 def clear_camera_target():
-    """Stop linking incoming NAO frames to a session."""
+
     global _camera_target
-    _camera_target = None
+
+    with _frame_lock:
+
+        _camera_target = None
 
     return {
         "status": "success",
@@ -182,57 +324,91 @@ def clear_camera_target():
     }
 
 
-# -------------------- Standalone Camera Upload --------------------
+# ---------- Standalone Camera Upload ----------
 
 @router.post("/api/camera/frame")
-async def upload_camera_frame(frame: UploadFile = File(...)):
-    """Save a standalone validated camera image."""
+async def upload_camera_frame(
+    frame: UploadFile = File(...)
+):
+
     ctx = _backend()
+
     image = await _read_image(frame)
 
     filename = f"frame_{uuid4().hex}.jpg"
-    folder = ctx.ROOT / "data" / "nao_frames"
 
-    relative_path = _save_image(image, folder, filename)
+    folder = (
+        ctx.ROOT
+        / "data"
+        / "nao_frames"
+    )
+
+    image_file = _save_image(
+        image,
+        folder,
+        filename
+    )
 
     return {
         "status": "success",
         "message": "Camera frame saved successfully",
-        "file_path": relative_path
+        "file_path": image_file
     }
 
 
-# -------------------- Live NAO RGB Camera --------------------
+# ---------- Background Facial Analysis ----------
 
-def _analyze_nao_camera_frame(session_id, scenario_id, image_file):
-    """Run independent facial analysis after the upload response."""
+def _analyze_nao_camera_frame(
+    session_id,
+    scenario_id,
+    image_file
+):
+
     ctx = _backend()
+
     session = ctx.sessions.get(session_id)
 
     if session is None:
         return
 
     try:
+
+        _set_analysis_status(
+            session,
+            image_file,
+            "Analyzing"
+        )
+
         observation, _ = _run_facial_analysis(
-            session, scenario_id, image_file
+            session,
+            scenario_id,
+            image_file
         )
 
         status = (
-            "Analyzed" if observation is not None
+            "Analyzed"
+            if observation is not None
             else "No face detected"
         )
 
     except Exception as error:
+
         status = "Analysis failed"
-        print("NAO camera facial analysis failed:", repr(error))
 
-    with _facial_lock:
-        session.setdefault(
-            "camera_analysis_status", {}
-        )[image_file] = status
+        print(
+            "NAO camera facial analysis failed:",
+            repr(error),
+            flush=True
+        )
 
-        ctx.save_sessions()
+    _set_analysis_status(
+        session,
+        image_file,
+        status
+    )
 
+
+# ---------- Live NAO RGB Camera ----------
 
 @router.post("/api/camera/raw-frame")
 async def upload_raw_camera_frame(
@@ -241,77 +417,91 @@ async def upload_raw_camera_frame(
     height: int = Form(...),
     frame: UploadFile = File(...)
 ):
-    """Receive a raw RGB frame and optionally link it to a session."""
+
     if (
         width <= 0
         or height <= 0
         or width * height > MAX_RAW_PIXELS
     ):
-        raise HTTPException(400, "Invalid camera dimensions.")
-
-    expected_size = width * height * 3
-    raw_data = await frame.read(expected_size + 1)
-
-    if len(raw_data) != expected_size:
         raise HTTPException(
             400,
-            f"Invalid RGB frame size. Expected {expected_size} "
-            f"bytes, received {len(raw_data)}."
+            "Invalid camera dimensions."
+        )
+
+    expected_size = width * height * 3
+
+    raw_data = await frame.read(
+        expected_size + 1
+    )
+
+    if len(raw_data) != expected_size:
+
+        raise HTTPException(
+            400,
+            f"Invalid RGB frame size. "
+            f"Expected {expected_size} bytes, "
+            f"received {len(raw_data)}."
         )
 
     try:
+
         image = Image.frombytes(
-            "RGB", (width, height), raw_data
+            "RGB",
+            (width, height),
+            raw_data
         )
+
     except (ValueError, OSError):
-        raise HTTPException(400, "Invalid RGB image data.")
+
+        raise HTTPException(
+            400,
+            "Invalid RGB image data."
+        )
 
     ctx = _backend()
-    target = _camera_target
 
-    # Preserve standalone behavior when no target is configured.
-    if target is None:
-        folder = ctx.ROOT / "data" / "nao_frames"
-        filename = f"nao_frame_{uuid4().hex}.jpg"
+    with _frame_lock:
 
-        image_file = _save_image(image, folder, filename)
+        target = _camera_target
 
-        return {
-            "status": "success",
-            "message": (
-                "Unlinked NAO frame saved; bind /api/camera/target "
-                "to add frames to a report."
-            ),
-            "width": width,
-            "height": height,
-            "file_path": image_file,
-            "linked_to_session": False
-        }
+        # Standalone frame.
+        if target is None:
 
-    session_id, scenario_id = target
-    session = _validate_camera_target(session_id, scenario_id)
+            folder = (
+                ctx.ROOT
+                / "data"
+                / "nao_frames"
+            )
 
-    folder = (
-        ctx.ROOT / "data" / "session_frames" / session_id
-    )
-    filename = f"scenario_{scenario_id}_{uuid4().hex[:8]}.jpg"
+            filename = (
+                f"nao_frame_{uuid4().hex}.jpg"
+            )
 
-    image_file = _save_image(image, folder, filename)
+            image_file = _save_image(
+                image,
+                folder,
+                filename
+            )
 
-    frames, _ = _link_frame(
-        session,
-        scenario_id,
-        image_file,
-        source="NAO camera (live)"
-    )
+            return {
+                "status": "success",
+                "message": "Unlinked NAO frame saved.",
+                "width": width,
+                "height": height,
+                "file_path": image_file,
+                "linked_to_session": False
+            }
 
-    session.setdefault(
-        "camera_analysis_status", {}
-    )[image_file] = "Pending"
+        session_id, scenario_id = target
 
-    ctx.save_sessions()
+        image_file, total_frames = _save_session_frame(
+            session_id,
+            scenario_id,
+            image,
+            source="NAO camera (live)",
+            require_current=True
+        )
 
-    # Return the response without waiting for ResMaskingNet.
     background_tasks.add_task(
         _analyze_nao_camera_frame,
         session_id,
@@ -321,7 +511,7 @@ async def upload_raw_camera_frame(
 
     return {
         "status": "success",
-        "message": "NAO frame linked to the session; analysis queued.",
+        "message": "NAO frame linked; analysis queued.",
         "session_id": session_id,
         "scenario_id": scenario_id,
         "image_file": image_file,
@@ -329,11 +519,11 @@ async def upload_raw_camera_frame(
         "height": height,
         "linked_to_session": True,
         "analysis_status": "Pending",
-        "total_frames": len(frames)
+        "total_frames": total_frames
     }
 
 
-# -------------------- Session Camera Upload --------------------
+# ---------- Session Camera Upload ----------
 
 @router.post("/api/camera/session-frame")
 async def upload_session_frame(
@@ -341,106 +531,183 @@ async def upload_session_frame(
     scenario_id: int = Form(...),
     frame: UploadFile = File(...)
 ):
-  """Upload and link an image to a previously started scenario."""
-  ctx = _backend()
-  session = _validate_camera_processing(session_id, scenario_id)
-  image = await _read_image(frame)
 
-  folder = (
-        ctx.ROOT / "data" / "session_frames" / session_id
+    """Upload a physical NAO image transferred through SSH/SCP."""
+
+    _validate_camera_processing(
+        session_id,
+        scenario_id
     )
-  filename = f"scenario_{scenario_id}_{uuid4().hex[:8]}.jpg"
 
-  image_file = _save_image(image, folder, filename)
+    image = await _read_image(frame)
 
-  frames, linked = _link_frame(
-    session,
-    scenario_id,
-    image_file,
-    source="NAO camera (SSH/SCP)"
-)
+    image_file, total_frames = _save_session_frame(
+        session_id,
+        scenario_id,
+        image,
+        source="NAO camera (SSH/SCP)"
+    )
 
-  return {
+    print(
+        "[CAMERA]",
+        "Scenario:", scenario_id,
+        "Frames:",
+        total_frames,
+        "/",
+        MAX_FRAMES_PER_SCENARIO,
+        flush=True
+    )
+
+    return {
         "status": "success",
         "session_id": session_id,
         "scenario_id": scenario_id,
         "image_file": image_file,
-        "total_frames": len(frames),
-        "linked_to_response": linked,
+        "total_frames": total_frames,
+        "linked_to_response": False,
+        "analysis_status": "Pending",
         "message": "Face image saved successfully."
     }
 
 
-# -------------------- Real Facial Evaluation --------------------
+# ---------- Real Facial Evaluation ----------
 
 @router.post("/api/facial/evaluate")
-def evaluate_facial_frame(data: ScenarioEvent, image_file: str = None):
-    """Analyze a specific frame from a previously started scenario."""
+def evaluate_facial_frame(
+    data: ScenarioEvent,
+    image_file: str = None
+):
+
+    """Analyze a specific frame independently of verbal evaluation."""
 
     session = _validate_camera_processing(
-        data.session_id, data.scenario_id
+        data.session_id,
+        data.scenario_id
     )
 
     frames = session.get(
         "captured_frames", {}
-    ).get(str(data.scenario_id), [])
+    ).get(
+        str(data.scenario_id), []
+    )
 
     if not frames:
+
         raise HTTPException(
-            404, "No captured facial frame for this scenario."
+            404,
+            "No captured facial frame for this scenario."
         )
 
     if image_file is None:
+
         image_file = frames[-1]
 
     if image_file not in frames:
+
         raise HTTPException(
-            404, "Image does not belong to this scenario."
+            404,
+            "Image does not belong to this scenario."
         )
 
-    try:
-        observation, already_evaluated = _run_facial_analysis(
-            session, data.scenario_id, image_file
+    # Facial inference and duplicate observation protection
+    # remain managed by facial_service.
+    with _facial_lock:
+
+        _set_analysis_status(
+            session,
+            image_file,
+            "Analyzing"
         )
 
-    except FacialInferenceError as error:
-        raise HTTPException(
-            503, str(error)
-        ) from error
+        try:
 
-    if observation is None:
-        raise HTTPException(
-            422, "No face was detected in the captured frame."
+            observation, already_evaluated = (
+                _run_facial_analysis(
+                    session,
+                    data.scenario_id,
+                    image_file
+                )
+            )
+
+        except FacialInferenceError as error:
+
+            _set_analysis_status(
+                session,
+                image_file,
+                "Analysis failed"
+            )
+
+            raise HTTPException(
+                503,
+                str(error)
+            ) from error
+
+        except Exception:
+
+            _set_analysis_status(
+                session,
+                image_file,
+                "Analysis failed"
+            )
+
+            raise
+
+        if observation is None:
+
+            _set_analysis_status(
+                session,
+                image_file,
+                "No face detected"
+            )
+
+            raise HTTPException(
+                422,
+                "No face was detected in the captured frame."
+            )
+
+        _set_analysis_status(
+            session,
+            image_file,
+            "Analyzed"
         )
 
-    result = {
-        "status": "success",
-        "already_evaluated": already_evaluated,
-        "session_id": data.session_id,
-        "scenario_id": data.scenario_id,
-        "facial_result": observation
-    }
+        result = {
+            "status": "success",
+            "already_evaluated": already_evaluated,
+            "session_id": data.session_id,
+            "scenario_id": data.scenario_id,
+            "facial_result": observation
+        }
 
-    if not already_evaluated:
-        result["total_observations"] = len(
-            _observations(session, data.scenario_id)
-        )
+        if not already_evaluated:
+
+            result["total_observations"] = len(
+                _observations(
+                    session,
+                    data.scenario_id
+                )
+            )
 
     return result
 
 
-# -------------------- Mock Facial Results --------------------
+# ---------- Mock Facial Results ----------
 
 @router.post("/api/facial/result")
 def save_facial_result(data: FacialResult):
-    """Save a mock observation for testing, not real CV statistics."""
+
+    """Legacy testing endpoint; not used in physical NAO sessions."""
+
     session = _validate_camera_target(
-        data.session_id, data.scenario_id
+        data.session_id,
+        data.scenario_id
     )
 
     frames = session.get(
         "captured_frames", {}
-    ).get(str(data.scenario_id), [])
+    ).get(
+        str(data.scenario_id), []
+    )
 
     observation = {
         "observation_id": str(uuid4()),
@@ -452,11 +719,16 @@ def save_facial_result(data: FacialResult):
     }
 
     with _facial_lock:
+
         observations = _observations(
-            session, data.scenario_id
+            session,
+            data.scenario_id
         )
+
         observations.append(observation)
+
         _backend().save_sessions()
+
         total = len(observations)
 
     return {

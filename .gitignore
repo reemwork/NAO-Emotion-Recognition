@@ -1,50 +1,54 @@
-# Recorded audio data
-data/laptop_audio/
-data/nao_audio/
-# Captured camera frames
-data/nao_frames/
+# ---------- Private and generated data ----------
+/data/*
+!/data/scenarios.json
 
-# Python
+# ---------- Local NAO connection ----------
+nao_connection.json
+
+# ---------- Python ----------
 __pycache__/
 *.pyc
+*.pyo
+.pytest_cache/
+.coverage
+htmlcov/
 
-# Virtual environment
+# ---------- Virtual environments ----------
 .venv/
 venv/
 
-# Environment variables
+# ---------- Environment variables ----------
 .env
+.env.*
+!.env.example
 
+# ---------- Local recordings ----------
+*.wav
+*.mp3
+*.flac
 
+# ---------- Logs and temporary files ----------
+*.log
+*.tmp
 mllm_debug*.txt
-data/sessions.json
-data/sessions.json.tmp
-data/session_audio/
-data/session_frames/
 
-# Scenario images - local until usage rights are verified
-data/scenario_images/
-
-# Locally generated MVP session reports (may contain private transcripts)
-data/mvp_runs/
-
-# NAO session reports and private data
-data/session_*_report.json
-data/mvp_audio_test.json
-nao_connection.json
-
-# Local backups
+# ---------- Local backups ----------
 *.bak
 *.before_nao_camera
-# Physical NAO camera captures
-data/camera_captures/
 
-# Service startup logs
-data/startup_logs/
+# ---------- Model weights ----------
+*.pt
+*.pth
+*.onnx
+*.safetensors
+*.ckpt
 
-# Local testing data
-data/test_*.wav
-data/test_camera_window/
-
-# Temporary camera test script
+# ---------- Local testing ----------
 test_camera_window.py
+
+# ---------- Operating system ----------
+.DS_Store
+Thumbs.db
+# Folder customization
+desktop.ini
+folderico-violet.ico
