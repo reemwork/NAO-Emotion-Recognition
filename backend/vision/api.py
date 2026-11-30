@@ -90,15 +90,16 @@ def _validate_scenario(scenario_id):
         )
 
 
-def _scenario_progress(session, scenario_id):
-    return session.get("scenario_progress", {}).get(str(scenario_id), {})
+def _camera_context(session_id, scenario_id):
+    session = _get_session(session_id)
+    _validate_scenario(scenario_id)
+    progress = session.get("scenario_progress", {}).get(str(scenario_id), {})
+    return session, progress
 
 
 def _validate_camera_target(session_id, scenario_id):
 
-    session = _get_session(session_id)
-    _validate_scenario(scenario_id)
-    progress = _scenario_progress(session, scenario_id)
+    session, progress = _camera_context(session_id, scenario_id)
     if (
         session.get("active_scenario_id") != scenario_id
         or progress.get("status") != "in_progress"
@@ -113,9 +114,7 @@ def _validate_camera_target(session_id, scenario_id):
 def _validate_camera_processing(session_id, scenario_id):
 
     """Allow delayed processing of previously started scenarios."""
-    session = _get_session(session_id)
-    _validate_scenario(scenario_id)
-    progress = _scenario_progress(session, scenario_id)
+    session, progress = _camera_context(session_id, scenario_id)
     if progress.get("status") not in {
         "in_progress",
         "completed",
