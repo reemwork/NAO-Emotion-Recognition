@@ -366,15 +366,10 @@ def evaluate_audio(
 ):
 
     ctx = _backend()
-    if response_time is not None:
-        if (
-            not math.isfinite(response_time)
-            or response_time < 0
-        ):
-            raise HTTPException(
-                400,
-                "Invalid response time."
-            )
+    if response_time is not None and (
+        not math.isfinite(response_time) or response_time < 0
+    ):
+        raise HTTPException(400, "Invalid response time.")
     attempt_key = (
         session_id,
         scenario_id,
