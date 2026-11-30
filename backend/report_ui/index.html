@@ -1,0 +1,432 @@
+
+<!doctype html>
+<html lang="en">
+
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="theme-color" content="#071a35">
+
+    <title>NAO Emotion Lab | Session Report</title>
+
+    <link rel="stylesheet" href="style.css">
+</head>
+
+<body>
+
+    <div class="ambient ambient-a"></div>
+    <div class="ambient ambient-b"></div>
+
+    <!-- Header -->
+    <header class="topbar">
+
+        <a class="brand" href="#top">
+            <span class="brand-mark">N<span>•</span></span>
+            <span>NAO <b>EMOTION LAB</b></span>
+        </a>
+
+        <div class="top-actions">
+            <span class="live">
+                <i></i> SESSION REPORT
+            </span>
+
+            <button class="icon-btn"
+                    id="printBtn"
+                    aria-label="Print or save report"
+                    title="Print / Save PDF">
+                ↗
+            </button>
+        </div>
+
+    </header>
+
+    <main id="top" class="layout">
+
+        <!-- Hero Section -->
+        <section class="hero panel">
+
+            <div class="hero-copy">
+
+                <div class="eyebrow">
+                    <span class="eyebrow-line"></span>
+                    HUMAN–ROBOT INTERACTION STUDY
+                </div>
+
+                <h1>
+                    Understanding<br>
+                    <em>every response.</em>
+                </h1>
+
+                <p>
+                    A clear record of spoken answers and camera
+                    observations from your NAO interaction session.
+                </p>
+
+                <div class="hero-meta">
+
+                    <span>
+                        <small>SESSION ID</small>
+                        <b id="sessionId">—</b>
+                    </span>
+
+                    <span>
+                        <small>DATE</small>
+                        <b id="sessionDate">—</b>
+                    </span>
+
+                    <span>
+                        <small>SESSION STATUS</small>
+                        <b id="participant">—</b>
+                    </span>
+
+                </div>
+
+            </div>
+
+            <div class="hero-art">
+
+                <div class="orbit orbit-one"></div>
+                <div class="orbit orbit-two"></div>
+                <div class="robot-halo"></div>
+
+                <img src="assets/nao-robot.svg"
+                     alt="Illustration of a friendly humanoid research robot">
+
+                <div class="art-tag">
+                    <span class="pulse-dot"></span>
+                    INTERACTION LOGGED
+                </div>
+
+            </div>
+
+        </section>
+
+        <!-- Session Statistics -->
+        <section class="section-head">
+
+            <div>
+                <div class="eyebrow">01 / SESSION SNAPSHOT</div>
+                <h2>At a glance</h2>
+            </div>
+
+            <div class="section-note">
+                A summary of recorded responses
+            </div>
+
+        </section>
+
+        <section class="stats-grid"
+                 aria-label="Session statistics">
+
+            <!-- First-attempt Accuracy -->
+            <article class="stat-card">
+
+                <span class="stat-icon">◎</span>
+
+                <span class="stat-label">
+                    First-attempt accuracy
+                </span>
+
+                <strong id="accuracy">—</strong>
+
+                <div class="stat-foot">
+                    excluding unclear responses
+                </div>
+
+                <div class="stat-track">
+                    <i id="accuracyBar"></i>
+                </div>
+
+            </article>
+
+            <!-- Completed Scenarios -->
+            <article class="stat-card">
+
+                <span class="stat-icon">⌁</span>
+
+                <span class="stat-label">
+                    Scenarios completed
+                </span>
+
+                <strong id="scenarioCount">—</strong>
+
+                <div class="stat-foot">
+                    completed / total
+                </div>
+
+            </article>
+
+            <!-- Average Response Time -->
+            <article class="stat-card">
+
+                <span class="stat-icon">◷</span>
+
+                <span class="stat-label">
+                    Average response time
+                </span>
+
+                <strong id="avgTime">—</strong>
+
+                <div class="stat-foot">
+                    across recorded attempts
+                </div>
+
+            </article>
+
+            <!-- Captured Frames -->
+            <article class="stat-card">
+
+                <span class="stat-icon">◉</span>
+
+                <span class="stat-label">
+                    Frames captured
+                </span>
+
+                <strong id="frameCount">—</strong>
+
+                <div class="stat-foot">
+                    camera captures in this session
+                </div>
+
+            </article>
+
+        </section>
+
+        <!-- Verbal Responses -->
+        <section class="content-grid">
+
+            <article class="panel data-panel">
+
+                <div class="panel-heading">
+
+                    <div>
+                        <div class="eyebrow">
+                            02 / VERBAL RESPONSES
+                        </div>
+
+                        <h2>Attempt history</h2>
+                    </div>
+
+                    <span class="count-pill" id="attemptCount">
+                        0 RECORDS
+                    </span>
+
+                </div>
+
+                <!-- Search and Filter -->
+                <div class="toolbar">
+
+                    <label class="search">
+
+                        <span>⌕</span>
+
+                        <input id="searchInput"
+                               type="search"
+                               placeholder="Search responses…"
+                               aria-label="Search responses">
+
+                    </label>
+
+                    <select id="evaluationFilter"
+                            aria-label="Filter by evaluation">
+
+                        <option value="all">All evaluations</option>
+                        <option value="correct">Correct</option>
+                        <option value="incorrect">Incorrect</option>
+                        <option value="unclear">Unclear</option>
+
+                    </select>
+
+                </div>
+
+                <!-- Attempt History Table -->
+                <div class="table-wrap">
+
+                    <table>
+
+                        <thead>
+                            <tr>
+                                <th>SCENARIO</th>
+                                <th>TRY</th>
+                                <th>TIME (S)</th>
+                                <th>EXPECTED</th>
+                                <th>WHAT WAS SAID</th>
+                                <th>TEXT EMOTION</th>
+                                <th>RESULT</th>
+                            </tr>
+                        </thead>
+
+                        <tbody id="attemptRows"></tbody>
+
+                    </table>
+
+                </div>
+
+                <div class="table-foot">
+
+                    <span id="tableSummary">
+                        Showing 0 responses
+                    </span>
+
+                    <span>Response history</span>
+
+                </div>
+
+            </article>
+
+            <!-- Facial Expression Summary -->
+            <aside class="panel insights">
+
+                <div class="eyebrow">
+                    SESSION NOTES
+                </div>
+
+                <h2>What was observed</h2>
+
+                <p class="insight-copy">
+                    A summary of observed facial expressions.
+                </p>
+
+                <div class="emotion-list" id="emotionList"></div>
+
+                <div class="note-card">
+
+                    <span class="note-icon">✳</span>
+
+                    <div>
+
+                        <b>Read with context</b>
+
+                        <p>
+                            Text emotion labels and camera observations
+                            are model outputs. Review them alongside
+                            the original interaction and study protocol.
+                        </p>
+
+                    </div>
+
+                </div>
+
+            </aside>
+
+        </section>
+
+        <!-- Camera Observations -->
+        <section class="section-head gallery-head">
+
+            <div>
+
+                <div class="eyebrow">
+                    03 / CAMERA OBSERVATIONS
+                </div>
+
+                <h2>Captured frames</h2>
+
+                <p class="insight-copy">
+                    Target: four captured frames per scenario.
+                </p>
+
+            </div>
+
+            <div class="gallery-controls">
+
+                <span id="galleryCount">
+                    0 FRAMES
+                </span>
+
+                <select id="frameFilter"
+                        aria-label="Filter captured frames">
+
+                    <option value="all">
+                        All observations
+                    </option>
+
+                </select>
+
+            </div>
+
+        </section>
+
+        <!-- Scenario Frame Groups -->
+        <section class="gallery" id="frameGallery"></section>
+
+        <!-- Interpretation Note -->
+        <section class="disclaimer panel">
+
+            <div class="disclaimer-mark">i</div>
+
+            <div>
+
+                <b>Interpretation note</b>
+
+                <p>
+                    Facial expressions are presented as descriptive
+                    model observations only. They do not affect verbal
+                    response correctness and are not a measure of
+                    engagement, emotion certainty, mental health,
+                    or clinical condition.
+
+                    Interpret results cautiously and in context;
+                    do not use them as a standalone assessment
+                    of a person.
+                </p>
+
+                <p>
+                    This report may contain sensitive facial images
+                    and spoken responses. Handle and share it securely.
+                </p>
+
+            </div>
+
+            <span class="disclaimer-tag">
+                RESEARCH CONTEXT
+            </span>
+
+        </section>
+
+        <!-- Footer -->
+        <footer>
+
+            <span>
+                NAO EMOTION LAB <i>·</i> PROJECT REPORT
+            </span>
+
+            <span>
+                Generated from session data <b>✦</b>
+            </span>
+
+        </footer>
+
+    </main>
+
+    <!-- Notification -->
+    <div class="toast"
+         id="toast"
+         role="status"
+         aria-live="polite">
+    </div>
+
+    <!-- Image Preview -->
+    <div class="lightbox"
+         id="lightbox"
+         aria-modal="true"
+         role="dialog"
+         aria-label="Captured frame preview">
+
+        <button id="closeLightbox"
+                aria-label="Close preview">
+            ×
+        </button>
+
+        <img id="lightboxImage"
+             alt="Expanded captured frame">
+
+        <p id="lightboxCaption"></p>
+
+    </div>
+
+    <script src="script.js"></script>
+
+</body>
+
+</html>

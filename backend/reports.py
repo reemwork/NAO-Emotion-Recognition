@@ -218,138 +218,66 @@ def view_session_frame(session_id: str, scenario_id: int, frame_index: int):
 
     return FileResponse(full_path, headers={"Cache-Control": "no-store"})
 
-
 @router.get("/api/session/{session_id}/report/view", response_class=HTMLResponse)
 def view_session_report(session_id: str):
-    """Render a print-friendly report with separate verbal and face sections."""
-    # Preserve the application-level alias used by existing offline tests.
-    report_function = getattr(_backend(), "generate_session_report", generate_session_report)
-    report = report_function(session_id)
-    performance = report["verbal_performance"]
-    facial = report["facial_analysis"]
+    from backend.report_ui.report_template import render_report
 
-    def safe(value):
-        return escape(str(value if value is not None else "N/A"), quote=True)
+    report = generate_session_report(session_id)
+    session = _session(session_id)
 
-    accuracy = performance["accuracy_excluding_unclear"]
-    accuracy_text = f"{accuracy}%" if accuracy is not None else "N/A"
+    results = session.get("results") or []
 
-    verbal_rows = "".join(f"""
-      <tr>
-        <td>{safe(item['scenario_id'])}</td>
-        <td>{safe(item['reference_label'])}</td>
-        <td>{safe(item['spoken_text'])}</td>
-        <td>{safe(item['verbal_emotion'])}</td>
-        <td>{safe(item['answer_evaluation'])}</td>
-      </tr>""" for item in report["scenario_details"])
-    if not verbal_rows:
-        verbal_rows = '<tr><td colspan="5">No verbal responses recorded.</td></tr>'
+    attempts = [
+        {
+            "scenario_id": r.get("scenario_id"),
+            "attempt": r.get("attempt"),
+            "response_time": r.get("response_time"),
+            "reference_label": r.get("reference_label"),
+            "spoken_text": r.get("spoken_text"),
+            "verbal_emotion": r.get("predicted_emotion"),
+            "answer_evaluation": r.get("evaluation"),
+        }
+        for r in results
+    ]
 
-    frame_cards = ""
-    for frame in facial["frames"]:
-        expression = safe(frame["dominant_expression"])
-        confidence = frame["confidence_percent"]
-        confidence_text = f"{confidence:.2f}%" if confidence is not None else "N/A"
-        label = (
-            f"{expression} · {confidence_text}"
-            if frame["analysis_status"] == "Analyzed"
-            else safe(frame["analysis_status"])
-        )
-        frame_cards += f"""
-        <article class="frame-card">
-          <img src="{safe(frame['image_url'])}"
-               alt="Captured camera frame from scenario {safe(frame['scenario_id'])}"
-               loading="lazy">
-          <div class="frame-body">
-            <strong>Scenario {safe(frame['scenario_id'])} · Frame {safe(frame['frame_index'] + 1)}</strong>
-            <div class="muted">Capture source: {safe(frame['capture_source'])}</div>
-            <div class="muted">Model observation: {label}</div>
-            <div class="muted">Analysis time: {safe(frame['recorded_at'])}</div>
-          </div>
-        </article>"""
-    if not frame_cards:
-        frame_cards = '<p class="muted">No camera frames captured for this session.</p>'
+    first_attempts = [
+        r for r in results if r.get("attempt") == 1
+    ]
 
-    return f"""<!DOCTYPE html>
-<html lang="en">
-<head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>NAO Session Report</title>
-  <style>
-    * {{ box-sizing: border-box; }}
-    body {{ font-family: Arial, sans-serif; color: #243447; max-width: 1100px;
-            margin: 30px auto; padding: 0 20px; line-height: 1.5; }}
-    h1, h2 {{ color: #174a75; }}
-    h1 {{ margin-bottom: 4px; }}
-    h2 {{ font-size: 20px; margin: 0 0 12px; }}
-    .muted {{ color: #60758b; font-size: 13px; }}
-    .meta {{ display: flex; flex-wrap: wrap; gap: 12px 30px; margin: 16px 0 25px; }}
-    .section {{ background: #f1f6fa; padding: 20px; border-radius: 10px; margin: 20px 0; }}
-    .metrics {{ display: flex; gap: 14px; flex-wrap: wrap; }}
-    .metric {{ background: white; padding: 12px 16px; border-radius: 8px; min-width: 130px; }}
-    .metric strong {{ display: block; color: #174a75; font-size: 22px; }}
-    table {{ width: 100%; border-collapse: collapse; font-size: 14px; background: white; }}
-    th, td {{ border: 1px solid #cad6df; padding: 10px; text-align: left;
-              overflow-wrap: anywhere; }}
-    th {{ background: #e5eef5; }}
-    .gallery {{ display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
-               gap: 16px; margin-top: 16px; }}
-    .frame-card {{ background: white; border: 1px solid #cad6df;
-                  border-radius: 8px; overflow: hidden; }}
-    .frame-card img {{ display: block; width: 100%; height: 210px;
-                       object-fit: contain; background: #e4eaf0; }}
-    .frame-body {{ padding: 12px; }}
-    .note {{ font-size: 12px; color: #60758b; margin: 22px 0; }}
-    @media print {{
-      body {{ margin: 0; max-width: none; padding: 8mm; }}
-      .section, .frame-card, tr {{ break-inside: avoid; }}
-      .gallery {{ grid-template-columns: repeat(3, 1fr); }}
-    }}
-  </style>
-</head>
-<body>
-  <h1>NAO Emotion Recognition</h1>
-  <p class="muted">Technical Prototype Session Report</p>
-  <div class="meta">
-    <span><strong>Session:</strong> {safe(report['session_id'])}</span>
-    <span><strong>Status:</strong> {safe(report['session_status'])}</span>
-    <span><strong>Completed:</strong> {safe(report['completed_scenarios'])} / {safe(report['total_scenarios'])}</span>
-    <span><strong>Responses:</strong> {safe(report['answered_scenarios'])}</span>
-  </div>
+    correct = sum(
+        r.get("evaluation") == "Correct"
+        for r in first_attempts
+    )
 
-  <section class="section">
-    <h2>1. Verbal Response Evaluation</h2>
-    <div class="metrics">
-      <div class="metric"><span class="muted">Correct</span><strong>{performance['correct']}</strong></div>
-      <div class="metric"><span class="muted">Incorrect</span><strong>{performance['incorrect']}</strong></div>
-      <div class="metric"><span class="muted">Unclear</span><strong>{performance['unclear']}</strong></div>
-      <div class="metric"><span class="muted">Accuracy (excluding unclear)</span><strong>{accuracy_text}</strong></div>
-    </div>
-    <h3>Verbal Responses by Scenario</h3>
-    <table>
-      <thead><tr><th>ID</th><th>Reference Label</th><th>Spoken Response</th>
-          <th>Predicted Emotion</th><th>Answer Evaluation</th></tr></thead>
-      <tbody>{verbal_rows}</tbody>
-    </table>
-  </section>
+    incorrect = sum(
+        r.get("evaluation") == "Incorrect"
+        for r in first_attempts
+    )
 
-  <section class="section">
-    <h2>2. Facial Expression Observations — For Specialist Review</h2>
-    <p class="muted">Camera captures and model outputs are provided as descriptive evidence.
-       Facial expressions do not affect verbal correctness and are not an automated engagement score.</p>
-    <div class="metrics">
-      <div class="metric"><span class="muted">Captured Frames</span><strong>{facial['captured_frames']}</strong></div>
-      <div class="metric"><span class="muted">Model Observations</span><strong>{facial['model_observations']}</strong></div>
-      <div class="metric"><span class="muted">Most Frequent Expression</span><strong>{safe(facial['most_frequent_expression'])}</strong></div>
-    </div>
-    <p class="muted">Mock observations excluded: {facial['mock_observations_excluded']}</p>
-    <h3>Captured Camera Frames</h3>
-    <div class="gallery">{frame_cards}</div>
-  </section>
+    evaluated = correct + incorrect
 
-  <p class="note">Prototype report based on predefined test scenarios. Facial expression
-     observations require human interpretation and are not a clinical or engagement assessment.
-     This report contains potentially sensitive face images; handle and share it securely.</p>
-</body>
-</html>"""
+    accuracy = (
+        round(100 * correct / evaluated, 2)
+        if evaluated else None
+    )
+
+    ui_report = {
+        "session_metadata": {
+            "session_id": session_id,
+            "started_at": report["session_started_at"],
+            "ended_at": report["session_ended_at"],
+            "status": report["session_status"],
+            "completed_scenarios": report["completed_scenarios"],
+            "total_scenarios": report["total_scenarios"],
+            "ending_reason": session.get("ending_reason"),
+        },
+        "first_attempt_performance": {
+            "accuracy_excluding_unclear": accuracy,
+        },
+        "attempt_history": attempts,
+    }
+
+    return render_report(
+        ui_report,
+        report["facial_analysis"]
+    )
