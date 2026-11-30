@@ -74,6 +74,14 @@ def load_nao_ip():
     return None
 
 
+def _audio_folder(ctx, *parts):
+    folder = ctx.ROOT / "data"
+    for part in parts:
+        folder = folder / part
+    folder.mkdir(parents=True, exist_ok=True)
+    return folder
+
+
 # ---------- WAV Validation ----------
 
 def _validate_wav(data):
@@ -242,15 +250,7 @@ def upload_nao_audio(
 
     ctx = _backend()
     audio_data, metadata = _read_wav(audio)
-    folder = (
-        ctx.ROOT
-        / "data"
-        / "nao_audio"
-    )
-    folder.mkdir(
-        parents=True,
-        exist_ok=True
-    )
+    folder = _audio_folder(ctx, "nao_audio")
     recording_id = uuid4().hex
     audio_path = (
         folder
@@ -308,15 +308,7 @@ def capture_nao_audio():
         "/home/nao/recordings/"
         "microphones/response.wav"
     )
-    folder = (
-        ctx.ROOT
-        / "data"
-        / "nao_audio"
-    )
-    folder.mkdir(
-        parents=True,
-        exist_ok=True
-    )
+    folder = _audio_folder(ctx, "nao_audio")
     audio_path = (
         folder
         / f"response_{uuid4().hex}.wav"
@@ -411,16 +403,7 @@ def evaluate_audio(
         audio_data, metadata = _read_wav(
             audio
         )
-        audio_folder = (
-            ctx.ROOT
-            / "data"
-            / "session_audio"
-            / session_id
-        )
-        audio_folder.mkdir(
-            parents=True,
-            exist_ok=True
-        )
+        audio_folder = _audio_folder(ctx, "session_audio", session_id)
         audio_path = (
             audio_folder
             / (
