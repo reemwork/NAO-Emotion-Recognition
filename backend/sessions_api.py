@@ -1,5 +1,7 @@
 
-"""NAO session and interaction management."""
+# Responsible: Reem
+# This file manages the sessions and scenarios in our backend.
+# It also keeps track of the attempts, results and errors.
 
 from copy import deepcopy
 from functools import wraps
@@ -21,15 +23,17 @@ from backend.schemas import (
 )
 
 
-# ---------- Configuration ----------
+# settings
 
 router = APIRouter(tags=["Sessions / Scenarios"])
 
+# we only need 4 images for each scenario
 MAX_FRAMES_PER_SCENARIO = 4
 
 
-# ---------- State Protection ----------
+# protect the session data
 
+# make sure requests dont change the session data at the same time
 def synchronized(function):
 
     @wraps(function)
@@ -40,7 +44,7 @@ def synchronized(function):
     return wrapper
 
 
-# ---------- Helpers ----------
+# helper functions
 
 def _backend():
     return backend.app
@@ -50,6 +54,7 @@ def _now():
     return datetime.now(timezone.utc).isoformat()
 
 
+# check if the session exists and is active if needed
 def _get_session(ctx, session_id, require_active=False):
 
     session = ctx.sessions.get(session_id)
@@ -67,6 +72,7 @@ def _get_session(ctx, session_id, require_active=False):
     return session
 
 
+# make sure the scenario exists
 def _validate_scenario(ctx, scenario_id):
 
     if not any(
@@ -78,6 +84,7 @@ def _validate_scenario(ctx, scenario_id):
         )
 
 
+# check if the child already has a saved answer
 def _has_response(session, scenario_id):
 
     return any(
@@ -86,6 +93,7 @@ def _has_response(session, scenario_id):
     )
 
 
+# make sure we are working with the current scenario
 def _get_active_scenario(session, scenario_id):
 
     state = session["scenario_progress"].get(
@@ -128,13 +136,14 @@ def record_scenario_issue(
         _backend().save_sessions()
 
 
-# ---------- Session Management ----------
+# start and end the session
 
 @router.post("/api/session/start")
 @synchronized
 def start_session():
 
     ctx = _backend()
+    # give each session a unique id
     session_id = str(uuid4())
     ctx.sessions[session_id] = {
         "session_id": session_id,
@@ -180,6 +189,7 @@ def end_session(data: SessionEnd):
     already_ended = (
         session["status"] != "active"
     )
+    # check how the session ended
     if not already_ended:
         if session["active_scenario_id"] is not None:
             raise HTTPException(
@@ -208,7 +218,7 @@ def end_session(data: SessionEnd):
     }
 
 
-# ---------- Scenario Management ----------
+# manage the scenarios
 
 @router.get("/api/scenario/next")
 @synchronized
@@ -329,6 +339,7 @@ def recover_scenario(data: ScenarioRecovery):
         and e.get("attempt") == data.attempt
         for e in events
     )
+    # dont save the same recovery event twice
     if not duplicate:
         events.append(event)
     if data.action == "skip":
@@ -351,7 +362,7 @@ def recover_scenario(data: ScenarioRecovery):
     }
 
 
-# ---------- Confirmation Logging ----------
+# save the confirmation answers
 
 @router.post("/api/confirmation/log")
 @synchronized
@@ -405,7 +416,7 @@ def log_confirmation(data: ConfirmationEvent):
     }
 
 
-# ---------- Camera Issue Logging ----------
+# save camera errors
 
 @router.post("/api/camera/issue")
 @synchronized
@@ -436,7 +447,7 @@ def log_camera_issue(data: CameraIssue):
     }
 
 
-# ---------- Session Results ----------
+# get the session results
 
 @router.get("/api/session/{session_id}")
 @synchronized
@@ -457,8 +468,8 @@ def get_session_results(session_id: str):
     analysis_status = session.get(
         "camera_analysis_status", {}
     )
-    # Keep the latest evaluated response
-    # for each scenario.
+    # keep the last evaluated answer
+    # for each scenario
     latest = {}
     for result in results:
         sid = result["scenario_id"]
@@ -480,7 +491,7 @@ def get_session_results(session_id: str):
             "Unclear"
         )
     }
-    # No-response attempts.
+    # get the attempts where the child didnt respond and we retried
     no_responses = [
         {
             "scenario_id": int(sid),
@@ -495,7 +506,7 @@ def get_session_results(session_id: str):
             and event["action"] == "retry"
         )
     ]
-    # Camera frame summary.
+    # count the captured and analyzed images
     frame_summary = {}
     for scenario in ctx.scenarios_db:
         sid = str(
@@ -538,7 +549,7 @@ def get_session_results(session_id: str):
         item["analyzed_frames"]
         for item in frame_summary.values()
     )
-    # Count distinct known recording attempts.
+    # count the known recording attempts without duplicates
     known_attempts = {
         (
             result["scenario_id"],
@@ -571,7 +582,7 @@ def get_session_results(session_id: str):
             progress, "skipped"
         ),
         "total_responses": len(final_results),
-        # Preserve the original field for compatibility.
+        # keep the old field so other parts of the system still work
         "total_attempts": len(results),
         "total_evaluated_attempts": len(results),
         "total_recording_attempts": len(known_attempts),

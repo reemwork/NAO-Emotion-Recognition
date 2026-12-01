@@ -1,5 +1,5 @@
-"""UDP discovery service for physical NAO integration."""
-
+# Responsible: Shahad
+# This file helps NAO find the laptop and connect to our system.
 import os
 import socket
 import ipaddress

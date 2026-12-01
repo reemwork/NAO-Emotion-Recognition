@@ -1,8 +1,6 @@
-
-"""Verbal answer evaluation endpoint.
-
-Verbal correctness is independent of facial observations.
-"""
+# Responsible: Reem
+# This file checks if the childs answer is correct or not.
+# Facial expressions dont affect the answer evaluation.
 
 import requests
 
@@ -14,7 +12,7 @@ from backend.schemas import ChildResponse
 from backend.state import SESSION_LOCK
 
 
-# ---------- Configuration ----------
+# settings
 
 router = APIRouter(tags=["Verbal Emotion Evaluation"])
 
@@ -29,12 +27,13 @@ VALID_EMOTIONS = {
 _processing_attempts = set()
 
 
-# ---------- Shared Helpers ----------
+# helper functions
 
 def _backend():
     return backend.app
 
 
+# make sure the session and scenario are valid
 def _validate_response(ctx, data):
 
     session = ctx.sessions.get(data.session_id)
@@ -75,6 +74,7 @@ def _validate_response(ctx, data):
             404, "Scenario not found."
         )
 
+    # make sure this attempt wasnt already submitted
     if any(
         result["scenario_id"] == data.scenario_id
         and result.get("attempt", 1) == data.attempt
@@ -88,7 +88,7 @@ def _validate_response(ctx, data):
     return session, scenario
 
 
-# ---------- Verbal Answer Evaluation ----------
+# evaluate the childs answer
 
 @router.post("/api/response/submit")
 def submit_response(data: ChildResponse):
@@ -108,7 +108,7 @@ def submit_response(data: ChildResponse):
         data.attempt
     )
 
-    # Step 1: Validate and reserve the attempt.
+    # check the attempt before processing it
 
     with SESSION_LOCK:
 
@@ -128,8 +128,8 @@ def submit_response(data: ChildResponse):
 
     try:
 
-        # Step 2: Classify spoken text.
-        # Do not hold the session lock during inference.
+        # classify the text using qwen
+        # dont lock the session while qwen is running
 
         try:
 
@@ -177,7 +177,7 @@ def submit_response(data: ChildResponse):
                 "Emotion classification is unavailable."
             ) from error
 
-        # Step 3: Compare with the reference label.
+        # compare the predicted emotion with the correct label
 
         if predicted_emotion == "Unclear":
 
@@ -191,6 +191,7 @@ def submit_response(data: ChildResponse):
 
             evaluation = "Incorrect"
 
+        # prepare the result before saving it
         result = {
             "scenario_id": data.scenario_id,
             "attempt": data.attempt,
@@ -201,7 +202,7 @@ def submit_response(data: ChildResponse):
             "evaluation": evaluation
         }
 
-        # Step 4: Revalidate and save the result.
+        # check the session again and save the result
 
         with SESSION_LOCK:
 
@@ -217,6 +218,7 @@ def submit_response(data: ChildResponse):
 
             except Exception:
 
+                # remove the result if saving failed
                 session["results"].remove(result)
 
                 raise
@@ -234,7 +236,7 @@ def submit_response(data: ChildResponse):
 
     finally:
 
-        # Always release the attempt reservation.
+        # remove the attempt from the processing list when we finish
 
         with SESSION_LOCK:
 

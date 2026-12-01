@@ -1,5 +1,6 @@
 
-"""Image validation and storage utilities for NAO camera uploads."""
+# Responsible: Reem
+# This file checks the images we receive and saves them.
 
 from io import BytesIO
 from pathlib import Path
@@ -7,14 +8,16 @@ from pathlib import Path
 from fastapi import HTTPException, UploadFile
 from PIL import Image
 
+# limit the image size to 10 MB
 MAX_IMAGE_BYTES = 10 * 1024 * 1024
 MAX_IMAGE_PIXELS = 20_000_000
 
 
 async def read_image(frame: UploadFile) -> Image.Image:
-    """Read, validate, and decode an uploaded image."""
+    # read the image and make sure its valid
     data = await frame.read(MAX_IMAGE_BYTES + 1)
 
+    # reject empty or too large images
     if not data or len(data) > MAX_IMAGE_BYTES:
         raise HTTPException(
             status_code=400,
@@ -26,6 +29,7 @@ async def read_image(frame: UploadFile) -> Image.Image:
             if uploaded.width * uploaded.height > MAX_IMAGE_PIXELS:
                 raise ValueError("Image dimensions are too large.")
 
+            # convert the image to rgb before processing it
             image = uploaded.convert("RGB")
             image.load()
             return image
@@ -43,7 +47,8 @@ def save_image(
     filename: str,
     root: Path
 ) -> str:
-    """Save a JPEG and return its path relative to project root."""
+    # save the image as jpg and return its path
+    # create the folder if it doesnt exist
     folder.mkdir(parents=True, exist_ok=True)
 
     path = folder / filename

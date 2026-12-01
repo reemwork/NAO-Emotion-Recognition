@@ -1,5 +1,6 @@
-
-"""Physical NAO camera capture and image transfer."""
+# Responsible: Reem
+# This file captures images from nao camera and transfer them to our laptop.
+# We capture up to 4 images for each scenario.
 
 import re
 import time
@@ -10,7 +11,7 @@ from pathlib import Path
 from uuid import uuid4
 
 
-# ---------- Configuration ----------
+# camera settings
 
 MAX_FRAMES_PER_SCENARIO = 4
 
@@ -30,7 +31,7 @@ SSH_OPTIONS = [
 ]
 
 
-# ---------- Physical NAO Camera Script ----------
+# code that runs inside nao
 
 ROBOT_SCRIPT = r'''
 from naoqi import ALProxy
@@ -38,8 +39,8 @@ import os
 
 camera = ALProxy("ALPhotoCapture", "127.0.0.1", 9559)
 
-camera.setCameraID(0)
-camera.setResolution(2)
+camera.setCameraID(0)  # top camera
+camera.setResolution(2)  # 640x480
 camera.setPictureFormat("jpg")
 
 name = "__LABEL__"
@@ -65,7 +66,7 @@ print("__IMAGE__=" + path)
 '''
 
 
-# ---------- Image Capture ----------
+# take a picture from nao using ssh
 
 def capture_remote_frame(nao_ip, capture_id):
 
@@ -100,6 +101,8 @@ def capture_remote_frame(nao_ip, capture_id):
 
     remote_path = None
 
+    # get the image path from nao
+
     for line in result.stdout.splitlines():
 
         if line.startswith("__IMAGE__="):
@@ -120,7 +123,7 @@ def capture_remote_frame(nao_ip, capture_id):
     return remote_path
 
 
-# ---------- Image Transfer ----------
+# transfer the image to our laptop using scp
 
 def transfer_remote_frame(
     nao_ip,
@@ -148,6 +151,8 @@ def transfer_remote_frame(
                 check=True,
                 timeout=TRANSFER_TIMEOUT
             )
+
+            # make sure the image was transfered correctly
 
             if (
                 not destination.is_file()
@@ -181,13 +186,14 @@ def transfer_remote_frame(
     ) from last_error
 
 
-# ---------- Remote Image Cleanup ----------
+# delete the image from nao
 
 def cleanup_remote_frame(nao_ip, remote_path):
 
     robot = "nao@" + nao_ip
 
-    # Only allow deletion of generated camera images.
+    # make sure the path is valid before deleting the image
+
     if not re.fullmatch(
         r"/home/nao/[A-Za-z0-9_]+\.jpg",
         remote_path
@@ -228,7 +234,7 @@ def cleanup_remote_frame(nao_ip, remote_path):
     return False
 
 
-# ---------- Single Frame Pipeline ----------
+# capture and transfer one image
 
 def capture_single_frame(
     nao_ip,
@@ -253,24 +259,28 @@ def capture_single_frame(
 
     destination = output_dir / f"{capture_id}.jpg"
 
-    # Capture on physical NAO.
+    # take the picture from nao
+
     remote_path = capture_remote_frame(
         nao_ip,
         capture_id
     )
 
-    # Transfer the image to the laptop.
+    # transfer it to our laptop
+
     destination = transfer_remote_frame(
         nao_ip,
         remote_path,
         destination
     )
 
-    # Signal successful transfer.
+    # let the system know the image is ready
+
     if on_transferred is not None:
         on_transferred()
 
-    # Remove the remote image only after transfer.
+    # delete it from nao after the transfer is done
+
     cleaned = cleanup_remote_frame(
         nao_ip,
         remote_path
@@ -295,10 +305,10 @@ def capture_single_frame(
     return destination
 
 
-# ---------- Camera Capture Manager ----------
+# manage the camera
 
 class NAOCameraCapture:
-    """Manage a limited physical NAO camera window."""
+    """Manage the camera during the recording."""
 
     def __init__(
         self,
@@ -336,7 +346,7 @@ class NAOCameraCapture:
         self.errors = []
 
 
-    # ---------- Capture Loop ----------
+    # keep taking pictures
 
     def _capture_loop(self):
 
@@ -344,10 +354,14 @@ class NAOCameraCapture:
 
         try:
 
+            # stop when we have enough images or the recording ends
+
             while (
                 not self.stop_event.is_set()
                 and len(self.image_paths) < self.max_frames
             ):
+
+                # dont keep the camera running for too long
 
                 if (
                     time.monotonic() - started_at
@@ -363,6 +377,8 @@ class NAOCameraCapture:
                 frame_started = time.monotonic()
 
                 try:
+
+                    # give each image a unique name so they dont overwrite each other
 
                     image_path = capture_single_frame(
                         self.nao_ip,
@@ -404,6 +420,8 @@ class NAOCameraCapture:
                 ):
                     break
 
+                # wait before taking the next picture
+
                 elapsed = (
                     time.monotonic() - frame_started
                 )
@@ -422,7 +440,7 @@ class NAOCameraCapture:
                 )
 
 
-    # ---------- Start Capture ----------
+    # start the camera
 
     def start(self):
 
@@ -439,6 +457,8 @@ class NAOCameraCapture:
 
         self.image_paths = []
         self.errors = []
+
+        # run the camera in background without blocking the interaction
 
         self.thread = threading.Thread(
             target=self._capture_loop,
@@ -459,20 +479,22 @@ class NAOCameraCapture:
         )
 
 
-    # ---------- Camera Readiness ----------
+    # check if the first image is ready
 
     def wait_until_ready(self, timeout=8):
 
         return self.ready_event.wait(timeout)
 
 
-    # ---------- Stop Capture ----------
+    # stop the camera
 
     def stop(self):
 
         self.stop_event.set()
 
         if self.thread is not None:
+
+            # give the camera enough time to finish the current image
 
             maximum_wait = (
                 CAPTURE_TIMEOUT

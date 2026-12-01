@@ -1,5 +1,7 @@
 
-"""NAO interaction server integrated with FastAPI."""
+# Responsible: Shahad
+# This file manages the interaction between nao and our backend
+# including the questions, answers and session flow.
 
 import socket
 import tempfile

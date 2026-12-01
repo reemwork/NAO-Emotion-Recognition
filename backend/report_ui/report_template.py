@@ -1,3 +1,7 @@
+# Responsible: Rawan
+# Backend integration: Reem
+# This file generates the session report using the data
+# received from our backend.
 
 """Python adapter for the NAO Emotion Lab report page.
 

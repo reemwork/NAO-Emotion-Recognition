@@ -1,5 +1,7 @@
 
-"""NAO audio API and verbal response integration."""
+# Responsible: Reem
+# This file receives the audio from nao, sends it for processing
+# and saves the results in the session.
 
 import os
 import json
@@ -30,7 +32,7 @@ from backend.transcribe_audio import (
 )
 
 
-# ---------- Configuration ----------
+# audio settings
 
 router = APIRouter(tags=["Audio / Speech-to-Text"])
 
@@ -43,7 +45,7 @@ _whisper_lock = Lock()
 _processing_audio = set()
 
 
-# ---------- Shared Helpers ----------
+# helper functions
 
 def _backend():
     return backend.app
@@ -82,7 +84,7 @@ def _audio_folder(ctx, *parts):
     return folder
 
 
-# ---------- WAV Validation ----------
+# check if the audio file is valid
 
 def _validate_wav(data):
 
@@ -164,7 +166,7 @@ def _read_wav(audio):
     return data, metadata
 
 
-# ---------- Session Validation ----------
+# check the session and scenario
 
 def _validate_audio_target(
     ctx,
@@ -241,7 +243,7 @@ def _record_audio_issue(
             )
 
 
-# ---------- Standalone Audio Upload ----------
+# upload audio and get the transcript
 
 @router.post("/api/audio/upload")
 def upload_nao_audio(
@@ -292,7 +294,7 @@ def upload_nao_audio(
     }
 
 
-# ---------- Legacy NAO Audio Transfer ----------
+# old way of getting audio from nao
 
 @router.post("/api/audio/capture")
 def capture_nao_audio():
@@ -354,7 +356,7 @@ def capture_nao_audio():
     }
 
 
-# ---------- Session Audio Evaluation ----------
+# process the childs answer
 
 @router.post("/api/audio/evaluate")
 def evaluate_audio(
@@ -375,7 +377,7 @@ def evaluate_audio(
         scenario_id,
         attempt
     )
-    # Validate and reserve the audio attempt.
+    # make sure we dont process the same attempt twice
     with SESSION_LOCK:
         _validate_audio_target(
             ctx,
@@ -394,7 +396,7 @@ def evaluate_audio(
     audio_path = None
     response_saved = False
     try:
-        # Step 1: Validate the WAV file.
+        # check the audio before saving it
         audio_data, metadata = _read_wav(
             audio
         )
@@ -417,8 +419,8 @@ def evaluate_audio(
             f"Duration: {metadata['duration']:.2f}s",
             flush=True
         )
-        # Step 2: Whisper speech-to-text.
-        # Keep inference outside SESSION_LOCK.
+        # convert audio to text using whisper
+        # dont lock the session while whisper is running
         try:
             with _whisper_lock:
                 whisper_result = (
@@ -453,8 +455,7 @@ def evaluate_audio(
                 422,
                 "No speech was recognized."
             )
-        # Step 3: Evaluate the verbal response
-        # through the existing Qwen integration.
+        # send the transcript for emotion classification
         response = ctx.submit_response(
             ctx.ChildResponse(
                 session_id=session_id,
@@ -465,7 +466,7 @@ def evaluate_audio(
             )
         )
         response_saved = True
-        # Step 4: Attach the audio source.
+        # save the audio path with the result
         relative_audio_path = (
             audio_path
             .relative_to(ctx.ROOT)
@@ -510,8 +511,8 @@ def evaluate_audio(
             )
         return response
     finally:
-        # Remove unsuccessful recordings only.
-        # Preserve audio if a verbal result was saved.
+        # delete the audio if processing failed
+        # keep it if the result was saved
         if (
             audio_path is not None
             and not response_saved

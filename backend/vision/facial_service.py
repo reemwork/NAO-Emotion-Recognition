@@ -1,5 +1,7 @@
 
-"""Independent facial analysis and observation storage for NAO sessions."""
+# Responsible: Reem
+# This file connects the facial emotion model with our backend.
+# It checks and saves the facial results seperately from the verbal answers.
 
 import math
 
@@ -15,7 +17,7 @@ from backend.state import SESSION_LOCK
 from backend.facial_classifier import FacialInferenceError
 
 
-# ---------- Configuration ----------
+# settings
 
 _facial_lock = RLock()
 
@@ -30,12 +32,13 @@ VALID_FACIAL_EMOTIONS = {
 }
 
 
-# ---------- Shared Helpers ----------
+# helper functions
 
 def _backend():
     return backend.app
 
 
+# get the facial results for this scenario
 def _observations(session, scenario_id):
 
     with SESSION_LOCK:
@@ -47,6 +50,7 @@ def _observations(session, scenario_id):
         )
 
 
+# check if we already analyzed this image
 def _existing_observation(
     session,
     scenario_id,
@@ -70,7 +74,7 @@ def _existing_observation(
         )
 
 
-# ---------- Frame Validation ----------
+# check the captured images
 
 def _validate_frame(
     session,
@@ -116,6 +120,7 @@ def _validate_frame(
         )
 
 
+# make sure the image exists and its inside our project
 def _frame_path(image_file):
 
     root = _backend().ROOT.resolve()
@@ -139,8 +144,9 @@ def _frame_path(image_file):
     return path
 
 
-# ---------- Prediction Validation ----------
+# check the model output
 
+# make sure the emotion and confidence are valid
 def _validate_prediction(prediction):
 
     try:
@@ -184,7 +190,7 @@ def _validate_prediction(prediction):
     return emotion, confidence
 
 
-# ---------- Observation Storage ----------
+# save the facial results
 
 def _store_observation(
     session,
@@ -229,6 +235,7 @@ def _store_observation(
             image_file
         )
 
+        # add the facial result to the session
         observations.append(observation)
 
         statuses[image_file] = "Analyzed"
@@ -239,6 +246,7 @@ def _store_observation(
 
         except Exception:
 
+            # undo the changes if saving failed
             observations.remove(observation)
 
             if previous_status is None:
@@ -256,7 +264,7 @@ def _store_observation(
     return observation
 
 
-# ---------- Facial Analysis ----------
+# run facial analysis
 
 def _run_facial_analysis(
     session,
@@ -264,8 +272,8 @@ def _run_facial_analysis(
     image_file
 ):
 
-    # Serialize facial inference and prevent
-    # duplicate observations for the same frame.
+    # run one facial analysis at a time
+    # so we dont analyze the same image twice
 
     with _facial_lock:
 
@@ -287,18 +295,19 @@ def _run_facial_analysis(
 
                 return existing.copy(), True
 
-        # Run ResMaskingNet outside SESSION_LOCK
-        # so audio and session operations can continue.
+        # dont lock the session while the model is running
+        # so the audio and other parts can keep working
 
         prediction = _backend().classify_facial_frame(
             _frame_path(image_file)
         )
 
+        # no face detected in the image
         if prediction is None:
 
             return None, False
 
-        # Revalidate and save after inference.
+        # check the session again before saving the result
 
         with SESSION_LOCK:
 

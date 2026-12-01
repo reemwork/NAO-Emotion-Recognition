@@ -1,9 +1,6 @@
-# NAO_SESSION_REPORT_INTEGRATION_V1
-"""Independent verbal-performance and facial-observation session reports.
-
-Facial expressions are descriptive observations for specialist review.
-They are never compared against verbal predictions or used to judge engagement.
-"""
+# Responsible: Reem
+# This file prepares the session results and sends them to Rawans report.
+# Verbal results and facial expressions are reported seperately.
 
 from collections import Counter, defaultdict
 from html import escape
@@ -20,7 +17,7 @@ router = APIRouter(tags=["Session Reports"])
 
 
 def _backend():
-    """Use the same loaded application state as the other API routes."""
+    # get the backend data
     return backend.app
 
 
@@ -32,7 +29,7 @@ def _session(session_id):
 
 
 def _scenario_frames(session, results):
-    """Collect captured image paths, including frames awaiting analysis."""
+    # collect all captured images even if they werent analyzed
     by_scenario = defaultdict(list)
 
     def add(scenario_id, path):
@@ -63,7 +60,7 @@ def _scenario_frames(session, results):
 
 
 def _confidence_percent(confidence):
-    """Convert a model probability to a percentage, or return None."""
+    # convert the confidence to a percentage
     try:
         value = float(confidence)
         return round(100 * value, 2) if isfinite(value) and 0 <= value <= 1 else None
@@ -73,18 +70,19 @@ def _confidence_percent(confidence):
 
 @router.get("/api/session/{session_id}/report")
 def generate_session_report(session_id: str):
-    """Return independent verbal results and camera observations."""
+    # prepare the session report
     ctx = _backend()
     session = _session(session_id)
     results = session.get("results") or []
 
+    # calculate the accuracy without unclear answers
     correct = sum(r.get("evaluation") == "Correct" for r in results)
     incorrect = sum(r.get("evaluation") == "Incorrect" for r in results)
     unclear = sum(r.get("evaluation") == "Unclear" for r in results)
     evaluated = correct + incorrect
     accuracy = round(100 * correct / evaluated, 2) if evaluated else None
 
-    # A submitted response is not necessarily a *completed* scenario.
+    # count only the completed scenarios
     progress = session.get("scenario_progress") or {}
     completed = sum(
         1 for item in progress.values()
@@ -99,6 +97,7 @@ def generate_session_report(session_id: str):
         "answer_evaluation": r.get("evaluation"),
     } for r in results]
 
+    # collect the facial expression results
     emotions = []
     mock_count = 0
     observations = []
@@ -129,12 +128,12 @@ def generate_session_report(session_id: str):
         if record["image_file"]:
             by_image[(str(scenario_id), str(record["image_file"]))].append(record)
 
-    # Legacy/manual evaluations, previously stored alongside verbal responses.
+    # get facial results saved with the verbal responses
     for result in results:
         for observation in (result.get("facial_observations") or []):
             add_observation(result.get("scenario_id"), observation)
 
-    # Live NAO observations: independent of whether a verbal answer exists.
+    # get facial results even if the child didnt answer
     for scenario_id, records in (session.get("facial_observations") or {}).items():
         for observation in (records or []):
             add_observation(scenario_id, observation)
@@ -142,7 +141,7 @@ def generate_session_report(session_id: str):
     frames = []
     for scenario_id, paths in sorted(_scenario_frames(session, results).items()):
         for index, path in enumerate(paths):
-            # If the same frame was evaluated more than once, show the latest result.
+            # use the latest result if the image was analyzed more than once
             matching = by_image.get((str(scenario_id), path), [])
             last = matching[-1] if matching else None
             frames.append({
@@ -162,6 +161,7 @@ def generate_session_report(session_id: str):
                 "recorded_at": last["recorded_at"] if last else None,
             })
 
+    # find the most frequent facial expression
     most_frequent = Counter(emotions).most_common(1)[0][0] if emotions else None
 
     return {
@@ -193,7 +193,7 @@ def generate_session_report(session_id: str):
 
 @router.get("/api/session/{session_id}/report/frame/{scenario_id}/{frame_index}")
 def view_session_frame(session_id: str, scenario_id: int, frame_index: int):
-    """Serve a frame belonging to this session, never an arbitrary disk path."""
+    # show images that belong to this session only
     session = _session(session_id)
     frames_by_scenario = _scenario_frames(session, session.get("results") or [])
     paths = frames_by_scenario.get(scenario_id, [])
@@ -205,7 +205,7 @@ def view_session_frame(session_id: str, scenario_id: int, frame_index: int):
     allowed_session_dir = (allowed_root / session_id).resolve()
     relative_path = Path(paths[frame_index])
 
-    # Never expose files outside this session's captured-frame directory.
+    # dont allow access to files outside the session folder
     if (
         relative_path.is_absolute()
         or not allowed_session_dir.is_relative_to(allowed_root)
@@ -220,6 +220,7 @@ def view_session_frame(session_id: str, scenario_id: int, frame_index: int):
 
 @router.get("/api/session/{session_id}/report/view", response_class=HTMLResponse)
 def view_session_report(session_id: str):
+    # connect the backend with Rawans report
     from backend.report_ui.report_template import render_report
 
     report = generate_session_report(session_id)
@@ -227,6 +228,7 @@ def view_session_report(session_id: str):
 
     results = session.get("results") or []
 
+    # get all the childs attempts
     attempts = [
         {
             "scenario_id": r.get("scenario_id"),
@@ -240,6 +242,7 @@ def view_session_report(session_id: str):
         for r in results
     ]
 
+    # calculate the accuracy based on the first attempts only
     first_attempts = [
         r for r in results if r.get("attempt") == 1
     ]
@@ -261,6 +264,7 @@ def view_session_report(session_id: str):
         if evaluated else None
     )
 
+    # prepare the data in the format needed by the report
     ui_report = {
         "session_metadata": {
             "session_id": session_id,

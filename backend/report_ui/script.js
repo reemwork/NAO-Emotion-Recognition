@@ -1,4 +1,10 @@
-﻿/* No demo values: this page displays project data injected by report_template.py. */
+/*
+Responsible: Rawan
+This file handles the report functions.
+It displays session results, facial observations and captured images.
+It also handles search, filters and printing.
+*/
+/* No demo values: this page displays project data injected by report_template.py. */
 const esc=v=>String(v??"—").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const data=window.NAO_REPORT_DATA||{};const attempts=data.attempt_history||[];const frames=(data.facial&&data.facial.frames)||[];const $=id=>document.getElementById(id);
 function normalizeResult(v){const s=String(v??"").toLowerCase();return ["correct","incorrect"].includes(s)?s:"unclear"}

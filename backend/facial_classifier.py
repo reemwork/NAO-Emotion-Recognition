@@ -1,3 +1,6 @@
+# Responsible: Raghad
+# This file uses ResMaskingNet to classify facial expressions
+# from the images captured by nao camera.
 
 """Local ResMaskingNet facial-expression inference for saved session frames.
 

@@ -1,5 +1,6 @@
 
-"""Load and persist NAO training session data."""
+# Responsible: Reem
+# This file loads and saves our session data in json files.
 
 import json
 import os
@@ -8,7 +9,7 @@ from pathlib import Path
 from threading import RLock
 
 
-# ---------- File Paths ----------
+# file locations
 
 ROOT = Path(__file__).resolve().parent.parent
 
@@ -16,16 +17,16 @@ SCENARIOS_FILE = ROOT / "data" / "scenarios.json"
 SESSIONS_FILE = ROOT / "data" / "sessions.json"
 
 
-# ---------- Shared State Lock ----------
+# protect the session data
 
-# Protect session updates and file writes.
+# make sure we dont change or save the data at the same time
 SESSION_LOCK = RLock()
 
-# Preserve compatibility with the previous implementation.
+# keep the old name so the other code still works
 _save_lock = SESSION_LOCK
 
 
-# ---------- Scenario Loading ----------
+# load the scenarios
 
 def load_scenarios():
 
@@ -48,12 +49,13 @@ def load_scenarios():
 scenarios_db = load_scenarios()
 
 
-# ---------- Session Loading ----------
+# load the saved sessions
 
 def load_sessions():
 
     with SESSION_LOCK:
 
+        # start with empty sessions if the file doesnt exist
         if not SESSIONS_FILE.exists():
             return {}
 
@@ -76,11 +78,11 @@ def load_sessions():
 sessions = load_sessions()
 
 
-# ---------- Session Saving ----------
+# save the sessions
 
 def save_sessions():
 
-    """Persist session data using atomic file replacement."""
+    # save the data in a temp file first
 
     with SESSION_LOCK:
 
@@ -110,12 +112,14 @@ def save_sessions():
                 file.flush()
                 os.fsync(file.fileno())
 
+            # replace the old file after saving is done
             temp_file.replace(SESSIONS_FILE)
 
         except Exception:
 
             try:
 
+                # delete the temp file if saving failed
                 temp_file.unlink(
                     missing_ok=True
                 )

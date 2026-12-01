@@ -1,4 +1,6 @@
-﻿"""NAO camera and facial analysis API."""
+# Responsible: Reem
+# This file connects the camera and facial analysis functions
+# with the rest of our backend.
 
 from .api import (
     router,

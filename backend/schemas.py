@@ -1,9 +1,12 @@
-"""Request schemas for NAO session management and evaluation."""
+# Responsible: Reem
+# This file defines the data our backend receives
+# and makes sure the values are valid.
 
 from typing import Literal
 from pydantic import BaseModel, Field
 
 
+# data we need from the childs answer
 class ChildResponse(BaseModel):
     session_id: str
     scenario_id: int
@@ -12,16 +15,19 @@ class ChildResponse(BaseModel):
     response_time: float | None = Field(default=None, ge=0)
 
 
+# identify the session and scenario
 class ScenarioEvent(BaseModel):
     session_id: str
     scenario_id: int
 
 
+# data needed to end the session
 class SessionEnd(BaseModel):
     session_id: str
     reason: str | None = Field(default=None, max_length=200)
 
 
+# retry or skip the scenario if something went wrong
 class ScenarioRecovery(BaseModel):
     session_id: str
     scenario_id: int
@@ -38,6 +44,7 @@ class ScenarioRecovery(BaseModel):
     ]
 
 
+# save the childs confirmation answer
 class ConfirmationEvent(BaseModel):
     session_id: str
     scenario_id: int
@@ -53,6 +60,7 @@ class ConfirmationEvent(BaseModel):
     transcript: str = ""
 
 
+# save camera errors and where they happend
 class CameraIssue(BaseModel):
     session_id: str
     scenario_id: int
@@ -67,6 +75,7 @@ class CameraIssue(BaseModel):
     reason: str
 
 
+# facial expression label and model confidence
 class FacialResult(BaseModel):
     session_id: str
     scenario_id: int

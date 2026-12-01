@@ -1,4 +1,6 @@
-
+# Responsible: Reem & Shahad
+# This file displays the scenario images on the external screen
+# based on the commands received from nao.
 import re
 import subprocess
 from pathlib import Path

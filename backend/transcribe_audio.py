@@ -1,3 +1,10 @@
+# Responsible: Nada
+# This file uses Whisper Small to convert
+# the audio recorded by NAO into English text.
+
+# Responsible: Nada
+# This file uses Whisper Small to convert
+# the audio recorded by NAO into English text.
 
 """Whisper Small transcription helper for NAO audio recordings.
 

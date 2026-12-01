@@ -1,5 +1,7 @@
 
-"""NAO camera API and independent facial emotion observations."""
+# Responsible: Reem
+# This file receives the images from nao and links them to the session.
+# It also sends the images to the facial emotion model and saves the results.
 
 import threading
 
@@ -37,10 +39,11 @@ from .facial_service import (
 )
 
 
-# ---------- Configuration ----------
+# camera settings
 
 router = APIRouter(tags=["Camera / Computer Vision"])
 
+# we only need 4 images per scenario
 MAX_FRAMES_PER_SCENARIO = 4
 
 MAX_IMAGE_BYTES = 10 * 1024 * 1024
@@ -52,7 +55,7 @@ _camera_target = None
 _frame_lock = threading.RLock()
 
 
-# ---------- Shared Helpers ----------
+# helper functions
 
 def _backend():
     return backend.app
@@ -113,7 +116,7 @@ def _validate_camera_target(session_id, scenario_id):
 
 def _validate_camera_processing(session_id, scenario_id):
 
-    """Allow delayed processing of previously started scenarios."""
+    # allow image processing even if the scenario already ended
     session, progress = _camera_context(session_id, scenario_id)
     if progress.get("status") not in {
         "in_progress",
@@ -152,6 +155,7 @@ def _check_frame_limit(session, scenario_id):
         session,
         scenario_id
     )
+    # dont save more than 4 images
     if len(frames) >= MAX_FRAMES_PER_SCENARIO:
         raise HTTPException(
             409,
@@ -178,7 +182,7 @@ def _save_session_frame(
     require_current=False
 ):
 
-    """Validate, save and link one frame atomically for camera uploads."""
+    # check and save the image under the right session and scenario
     ctx = _backend()
     with _frame_lock:
         if require_current:
@@ -218,10 +222,12 @@ def _save_session_frame(
             "camera_analysis_status", {}
         )
         sources[image_file] = source
+        # the image is saved but not analyzed yet
         statuses[image_file] = "Pending"
         try:
             ctx.save_sessions()
         except Exception:
+            # undo the changes if saving failed
             frames.remove(image_file)
             sources.pop(image_file, None)
             statuses.pop(image_file, None)
@@ -238,7 +244,7 @@ def _save_session_frame(
     return image_file, total_frames
 
 
-# ---------- Camera Binding ----------
+# connect the camera to the current scenario
 
 @router.post("/api/camera/target")
 def set_camera_target(data: ScenarioEvent):
@@ -273,7 +279,7 @@ def clear_camera_target():
     }
 
 
-# ---------- Standalone Camera Upload ----------
+# upload images without a session
 
 @router.post("/api/camera/frame")
 async def upload_camera_frame(
@@ -300,7 +306,7 @@ async def upload_camera_frame(
     }
 
 
-# ---------- Background Facial Analysis ----------
+# analyze images in the background
 
 def _analyze_nao_camera_frame(
     session_id,
@@ -342,7 +348,7 @@ def _analyze_nao_camera_frame(
     )
 
 
-# ---------- Live NAO RGB Camera ----------
+# receive raw images from nao
 
 @router.post("/api/camera/raw-frame")
 async def upload_raw_camera_frame(
@@ -361,6 +367,7 @@ async def upload_raw_camera_frame(
             400,
             "Invalid camera dimensions."
         )
+    # each rgb pixel has 3 bytes
     expected_size = width * height * 3
     raw_data = await frame.read(
         expected_size + 1
@@ -386,7 +393,7 @@ async def upload_raw_camera_frame(
     ctx = _backend()
     with _frame_lock:
         target = _camera_target
-        # Standalone frame.
+        # save the image without linking it to a session
         if target is None:
             folder = (
                 ctx.ROOT
@@ -437,7 +444,7 @@ async def upload_raw_camera_frame(
     }
 
 
-# ---------- Session Camera Upload ----------
+# upload the images captured during the session
 
 @router.post("/api/camera/session-frame")
 async def upload_session_frame(
@@ -446,7 +453,7 @@ async def upload_session_frame(
     frame: UploadFile = File(...)
 ):
 
-    """Upload a physical NAO image transferred through SSH/SCP."""
+    # receive the image transfered from nao using ssh and scp
     _validate_camera_processing(
         session_id,
         scenario_id
@@ -479,7 +486,7 @@ async def upload_session_frame(
     }
 
 
-# ---------- Real Facial Evaluation ----------
+# get the facial emotion result
 
 @router.post("/api/facial/evaluate")
 def evaluate_facial_frame(
@@ -487,7 +494,7 @@ def evaluate_facial_frame(
     image_file: str = None
 ):
 
-    """Analyze a specific frame independently of verbal evaluation."""
+    # analyze the facial expression seperately from the childs answer
     session = _validate_camera_processing(
         data.session_id,
         data.scenario_id
@@ -502,6 +509,7 @@ def evaluate_facial_frame(
             404,
             "No captured facial frame for this scenario."
         )
+    # use the last captured image if no image was specified
     if image_file is None:
         image_file = frames[-1]
     if image_file not in frames:
@@ -509,8 +517,8 @@ def evaluate_facial_frame(
             404,
             "Image does not belong to this scenario."
         )
-    # Facial inference and duplicate observation protection
-    # remain managed by facial_service.
+    # facial_service handles the model and makes sure
+    # we dont save the same observation twice
     with _facial_lock:
         _set_analysis_status(
             session,
@@ -574,12 +582,12 @@ def evaluate_facial_frame(
     return result
 
 
-# ---------- Mock Facial Results ----------
+# old testing method
 
 @router.post("/api/facial/result")
 def save_facial_result(data: FacialResult):
 
-    """Legacy testing endpoint; not used in physical NAO sessions."""
+    # this was used for testing before the physical nao integration
     session = _validate_camera_target(
         data.session_id,
         data.scenario_id
