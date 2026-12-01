@@ -2,39 +2,9 @@
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{scroll-behavior:auto!important;animation-duration:.01ms!important;transition-duration:.01ms!important}}
 @media print{body{background:#fff;color:#12233b}.topbar,.icon-btn,.toolbar,.gallery-controls select{display:none!important}.layout{max-width:none;margin:0;padding:0}.panel,.stat-card,.frame-card{background:#fff;color:#12233b;box-shadow:none;border-color:#ccd7e3;break-inside:avoid}h1,h2,.stat-card strong,.frame-body strong{color:#10253d}.hero-copy>p,.stat-label,.stat-foot,.insight-copy,.frame-body p,.disclaimer p{color:#43566e}.gallery{grid-template-columns:repeat(3,1fr)}.frame-image{height:130px}footer{color:#43566e}}
 
-#frameGallery {
-    display: block;
-}
-
-.scenario-group {
-    margin-bottom: 28px;
-}
-
-.scenario-group h3 {
-    margin: 0 0 16px;
-}
-
-.scenario-group .gallery {
-    display: grid;
-    grid-template-columns: repeat(4, minmax(0, 1fr));
-    gap: 16px;
-}
-
-@media (max-width: 900px) {
-    .scenario-group .gallery {
-        grid-template-columns: repeat(2, minmax(0, 1fr));
-    }
-}
-
-@media (max-width: 480px) {
-    .scenario-group .gallery {
-        grid-template-columns: 1fr;
-    }
-}
-
-/* Hide decorative charts that do not represent actual data. */
-.mini-bars,
-.sparkline,
-.frame-dots {
-    display: none;
-}
+#frameGallery { display: block; }
+.scenario-group { margin-bottom: 28px; }
+.scenario-group h3 { margin: 0 0 16px; }
+.scenario-group .gallery { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+@media (max-width: 900px) { .scenario-group .gallery { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 480px) { .scenario-group .gallery { grid-template-columns: 1fr; } }
