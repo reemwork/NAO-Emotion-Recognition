@@ -1,10 +1,14 @@
 
-"""Integration bridge between physical NAO and FastAPI."""
-
+# Responsible: Reem & Shahad
+# This file connects nao with our backend and sends requests
+# to process the audio, images and manage the session.
 import requests
-
 from pathlib import Path
-
+import os
+import time
+import subprocess
+import threading
+import webbrowser
 
 # ---------- Configuration ----------
 
@@ -83,7 +87,46 @@ def complete_scenario(session_id, question):
         )
     )
 
+def open_report_after_nao(session_id):
 
+    nao_ip = os.environ["NAO_IP"]
+    behavior = ".lastUploadedChoregrapheBehavior/behavior_1"
+
+    # Wait until NAO finishes the goodbye
+    deadline = time.monotonic() + 120
+
+    while time.monotonic() < deadline:
+
+        try:
+            result = subprocess.run(
+                [
+                    "ssh",
+                    "-o", "BatchMode=yes",
+                    "-o", "ConnectTimeout=5",
+                    f"nao@{nao_ip}",
+                    f"qicli call ALBehaviorManager.isBehaviorRunning {behavior}"
+                ],
+                capture_output=True,
+                text=True,
+                timeout=10
+            )
+
+            if result.returncode == 0 and result.stdout.strip() == "false":
+
+                report_url = f"{API_URL}/api/session/{session_id}/report/view"
+
+                webbrowser.open(report_url)
+                print("Session report:", report_url)
+                return
+
+        except (OSError, subprocess.TimeoutExpired) as error:
+            print("NAO status check failed:", error)
+
+        time.sleep(1)
+
+    print("Could not confirm that NAO finished.")
+    print(f"{API_URL}/api/session/{session_id}/report/view")
+    
 def end_session(session_id, reason=None):
 
     data = {
@@ -93,12 +136,20 @@ def end_session(session_id, reason=None):
     if reason is not None:
         data["reason"] = reason
 
-    return backend_request(
+    result = backend_request(
         "POST",
         "/api/session/end",
         json=data
     )
 
+    # Open the report after NAO finishes
+    threading.Thread(
+        target=open_report_after_nao,
+        args=(session_id,),
+        daemon=True
+    ).start()
+
+    return result
 
 def get_report(session_id):
 

@@ -1,0 +1,51 @@
+# How to Run motionMate
+
+## 1. Setup
+
+- Turn on NAO.
+- Connect NAO and the laptop to the same network.
+- Connect the external screen and select Extend (Win + P).
+- Get NAO's IP address.
+- Open the project folder in VS Code.
+
+## 2. Start the system
+
+Open the PowerShell terminal and run:
+
+```
+Set-ExecutionPolicy -Scope Process Bypass
+.\START_NAO.ps1
+```
+
+- Enter NAO's IP address.
+- Wait for all services to start.
+- Make sure there are no errors.
+- Keep all service windows open.
+
+## 3. Start NAO
+
+- Open Choregraphe.
+- Connect to NAO.
+- Open the behavior project.
+- Press Play.
+
+## 4. Stop the system
+
+Make sure the session and analysis are finished.
+
+Run:
+
+```
+.\STOP_NAO.ps1
+```
+
+Enter Y to confirm.
+
+## Notes
+
+- No need to activate the venv manually.
+- No need to reinstall libraries or models.
+- SSH authentication must already be configured.
+- Saved session data will not be deleted.
+- Ollama will remain running.
+- The simplified scripts still need to be tested on the physical NAO.

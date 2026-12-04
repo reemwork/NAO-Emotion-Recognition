@@ -1,0 +1,5230 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<ChoregrapheProject xmlns="http://www.ald.softbankrobotics.com/schema/choregraphe/project.xsd" xar_version="3">
+  <Box name="root" id="-1" localization="8" tooltip="Root box of Choregraphe&apos;s behavior. Highest level possible." x="0" y="0">
+    <bitmap>media/images/box/root.png</bitmap>
+    <script language="4">
+      <content>
+        <![CDATA[]]>
+      </content>
+    </script>
+    <Input name="onLoad" type="1" type_size="1" nature="0" inner="1" tooltip="Signal sent when diagram is loaded." id="1" />
+    <Input name="onStart" type="1" type_size="1" nature="2" inner="0" tooltip="Box behavior starts when a signal is received on this input." id="2" />
+    <Input name="onStop" type="1" type_size="1" nature="3" inner="0" tooltip="Box behavior stops when a signal is received on this input." id="3" />
+    <Output name="onStopped" type="1" type_size="1" nature="1" inner="0" tooltip="Signal sent when box behavior is finished." id="4" />
+    <Timeline enable="0">
+      <BehaviorLayer name="behavior_layer1">
+        <BehaviorKeyframe name="keyframe1" index="1">
+          <Diagram scale="50">
+            <Box name="Say" id="1" localization="8" tooltip="Say some text. The text can be localized." x="161" y="389">
+              <bitmap>media/images/box/interaction/say.png</bitmap>
+              <script language="4">
+                <content>
+                  <![CDATA[import time
+
+class MyClass(GeneratedClass):
+    def __init__(self):
+        GeneratedClass.__init__(self, False)
+
+    def onLoad(self):
+        self.tts = self.session().service('ALTextToSpeech')
+        self.ttsStop = self.session().service('ALTextToSpeech') #Create another service as wait is blocking if audioout is remote
+        self.bIsRunning = False
+        self.ids = []
+
+    def onUnload(self):
+        for id in self.ids:
+            try:
+                self.ttsStop.stop(id)
+            except:
+                pass
+        while( self.bIsRunning ):
+            time.sleep( 0.2 )
+
+    def onInput_onStart(self):
+        self.bIsRunning = True
+        try:
+            sentence = "\RSPD="+ str( self.getParameter("Speed (%)") ) + "\ "
+            sentence += "\VCT="+ str( self.getParameter("Voice shaping (%)") ) + "\ "
+            sentence += self.getParameter("Text")
+            sentence +=  "\RST\ "
+            id = self.tts.pCall("say",str(sentence))
+            self.ids.append(id)
+            self.tts.wait(id)
+        finally:
+            try:
+                self.ids.remove(id)
+            except:
+                pass
+            if( self.ids == [] ):
+                self.onStopped() # activate output of the box
+                self.bIsRunning = False
+
+    def onInput_onStop(self):
+        self.onUnload()]]>
+                </content>
+              </script>
+              <Input name="onLoad" type="1" type_size="1" nature="0" inner="1" tooltip="Signal sent when Diagram is loaded." id="1" />
+              <Input name="onStart" type="1" type_size="1" nature="2" inner="0" tooltip="Box behavior starts when a signal is received on this Input." id="2" />
+              <Input name="onStop" type="1" type_size="1" nature="3" inner="0" tooltip="Box behavior stops when a signal is received on this Input." id="3" />
+              <Output name="onStopped" type="1" type_size="1" nature="1" inner="0" tooltip="Signal sent when Box behavior is finished." id="4" />
+              <Parameter name="Voice shaping (%)" inherits_from_parent="1" content_type="1" value="100" default_value="100" min="50" max="150" tooltip='Used to modify at runtime the voice feature (tone, speed). In a slighty&#x0A;different way than pitch and speed, it gives a kind of &quot;gender or age&#x0A;modification&quot; effect.&#x0A;&#x0A;For instance, a quite good male derivation of female voice can be&#x0A;obtained setting this parameter to 78%.&#x0A;&#x0A;Note: For a better effect, you can compensate this parameter with the&#x0A;speed parameter. For example, if you want to decrease by 20% the voice&#x0A;shaping, you will have to increase by 20% the speed to keep a constant&#x0A;average speed.' id="5" />
+              <Parameter name="Speed (%)" inherits_from_parent="1" content_type="1" value="100" default_value="100" min="50" max="200" tooltip="Changes the speed of the voice.&#x0A;&#x0A;Note: For a better effect, you can compensate this parameter with the voice&#x0A;shaping parameter. For example, if you want to increase by 20% the speed, you&#x0A;will have to decrease by 20% the voice shaping to keep a constant average&#x0A;speed." id="6" />
+              <Parameter name="Text" inherits_from_parent="0" content_type="5" value="Look carefully at the person in the picture. How do you think this person is feeling?" default_value="" tooltip="The text you want to say. Don&apos;t forget to translate it!" id="7" />
+              <Resource name="Speech" type="Lock" timeout="0" />
+            </Box>
+            <Box name="Say" id="4" localization="8" tooltip="Say some text. The text can be localized." x="174" y="1078">
+              <bitmap>media/images/box/interaction/say.png</bitmap>
+              <script language="4">
+                <content>
+                  <![CDATA[import time
+
+class MyClass(GeneratedClass):
+    def __init__(self):
+        GeneratedClass.__init__(self, False)
+
+    def onLoad(self):
+        self.tts = self.session().service('ALTextToSpeech')
+        self.ttsStop = self.session().service('ALTextToSpeech') #Create another service as wait is blocking if audioout is remote
+        self.bIsRunning = False
+        self.ids = []
+
+    def onUnload(self):
+        for id in self.ids:
+            try:
+                self.ttsStop.stop(id)
+            except:
+                pass
+        while( self.bIsRunning ):
+            time.sleep( 0.2 )
+
+    def onInput_onStart(self):
+        self.bIsRunning = True
+        try:
+            sentence = "\RSPD="+ str( self.getParameter("Speed (%)") ) + "\ "
+            sentence += "\VCT="+ str( self.getParameter("Voice shaping (%)") ) + "\ "
+            sentence += self.getParameter("Text")
+            sentence +=  "\RST\ "
+            id = self.tts.pCall("say",str(sentence))
+            self.ids.append(id)
+            self.tts.wait(id)
+        finally:
+            try:
+                self.ids.remove(id)
+            except:
+                pass
+            if( self.ids == [] ):
+                self.onStopped() # activate output of the box
+                self.bIsRunning = False
+
+    def onInput_onStop(self):
+        self.onUnload()]]>
+                </content>
+              </script>
+              <Input name="onLoad" type="1" type_size="1" nature="0" inner="1" tooltip="Signal sent when Diagram is loaded." id="1" />
+              <Input name="onStart" type="1" type_size="1" nature="2" inner="0" tooltip="Box behavior starts when a signal is received on this Input." id="2" />
+              <Input name="onStop" type="1" type_size="1" nature="3" inner="0" tooltip="Box behavior stops when a signal is received on this Input." id="3" />
+              <Output name="onStopped" type="1" type_size="1" nature="1" inner="0" tooltip="Signal sent when Box behavior is finished." id="4" />
+              <Parameter name="Voice shaping (%)" inherits_from_parent="1" content_type="1" value="100" default_value="100" min="50" max="150" tooltip='Used to modify at runtime the voice feature (tone, speed). In a slighty&#x0A;different way than pitch and speed, it gives a kind of &quot;gender or age&#x0A;modification&quot; effect.&#x0A;&#x0A;For instance, a quite good male derivation of female voice can be&#x0A;obtained setting this parameter to 78%.&#x0A;&#x0A;Note: For a better effect, you can compensate this parameter with the&#x0A;speed parameter. For example, if you want to decrease by 20% the voice&#x0A;shaping, you will have to increase by 20% the speed to keep a constant&#x0A;average speed.' id="5" />
+              <Parameter name="Speed (%)" inherits_from_parent="1" content_type="1" value="100" default_value="100" min="50" max="200" tooltip="Changes the speed of the voice.&#x0A;&#x0A;Note: For a better effect, you can compensate this parameter with the voice&#x0A;shaping parameter. For example, if you want to increase by 20% the speed, you&#x0A;will have to decrease by 20% the voice shaping to keep a constant average&#x0A;speed." id="6" />
+              <Parameter name="Text" inherits_from_parent="0" content_type="5" value="Look carefully at the person in the picture. How do you think this person is feeling?" default_value="" tooltip="The text you want to say. Don&apos;t forget to translate it!" id="7" />
+              <Resource name="Speech" type="Lock" timeout="0" />
+            </Box>
+            <Box name="Say" id="5" localization="8" tooltip="Say some text. The text can be localized." x="181" y="1416">
+              <bitmap>media/images/box/interaction/say.png</bitmap>
+              <script language="4">
+                <content>
+                  <![CDATA[import time
+
+class MyClass(GeneratedClass):
+    def __init__(self):
+        GeneratedClass.__init__(self, False)
+
+    def onLoad(self):
+        self.tts = self.session().service('ALTextToSpeech')
+        self.ttsStop = self.session().service('ALTextToSpeech') #Create another service as wait is blocking if audioout is remote
+        self.bIsRunning = False
+        self.ids = []
+
+    def onUnload(self):
+        for id in self.ids:
+            try:
+                self.ttsStop.stop(id)
+            except:
+                pass
+        while( self.bIsRunning ):
+            time.sleep( 0.2 )
+
+    def onInput_onStart(self):
+        self.bIsRunning = True
+        try:
+            sentence = "\RSPD="+ str( self.getParameter("Speed (%)") ) + "\ "
+            sentence += "\VCT="+ str( self.getParameter("Voice shaping (%)") ) + "\ "
+            sentence += self.getParameter("Text")
+            sentence +=  "\RST\ "
+            id = self.tts.pCall("say",str(sentence))
+            self.ids.append(id)
+            self.tts.wait(id)
+        finally:
+            try:
+                self.ids.remove(id)
+            except:
+                pass
+            if( self.ids == [] ):
+                self.onStopped() # activate output of the box
+                self.bIsRunning = False
+
+    def onInput_onStop(self):
+        self.onUnload()]]>
+                </content>
+              </script>
+              <Input name="onLoad" type="1" type_size="1" nature="0" inner="1" tooltip="Signal sent when Diagram is loaded." id="1" />
+              <Input name="onStart" type="1" type_size="1" nature="2" inner="0" tooltip="Box behavior starts when a signal is received on this Input." id="2" />
+              <Input name="onStop" type="1" type_size="1" nature="3" inner="0" tooltip="Box behavior stops when a signal is received on this Input." id="3" />
+              <Output name="onStopped" type="1" type_size="1" nature="1" inner="0" tooltip="Signal sent when Box behavior is finished." id="4" />
+              <Parameter name="Voice shaping (%)" inherits_from_parent="1" content_type="1" value="100" default_value="100" min="50" max="150" tooltip='Used to modify at runtime the voice feature (tone, speed). In a slighty&#x0A;different way than pitch and speed, it gives a kind of &quot;gender or age&#x0A;modification&quot; effect.&#x0A;&#x0A;For instance, a quite good male derivation of female voice can be&#x0A;obtained setting this parameter to 78%.&#x0A;&#x0A;Note: For a better effect, you can compensate this parameter with the&#x0A;speed parameter. For example, if you want to decrease by 20% the voice&#x0A;shaping, you will have to increase by 20% the speed to keep a constant&#x0A;average speed.' id="5" />
+              <Parameter name="Speed (%)" inherits_from_parent="1" content_type="1" value="100" default_value="100" min="50" max="200" tooltip="Changes the speed of the voice.&#x0A;&#x0A;Note: For a better effect, you can compensate this parameter with the voice&#x0A;shaping parameter. For example, if you want to increase by 20% the speed, you&#x0A;will have to decrease by 20% the voice shaping to keep a constant average&#x0A;speed." id="6" />
+              <Parameter name="Text" inherits_from_parent="0" content_type="5" value="Look carefully at the person in the picture. How do you think this person is feeling?" default_value="" tooltip="The text you want to say. Don&apos;t forget to translate it!" id="7" />
+              <Resource name="Speech" type="Lock" timeout="0" />
+            </Box>
+            <Box name="Python Script (3)" id="2" localization="8" tooltip="This box contains a basic python script and can be used to create any python script box you would like.&#x0A;&#x0A;To edit its script, double-click on it." x="169" y="620">
+              <bitmap>media/images/box/box-python-script.png</bitmap>
+              <script language="4">
+                <content>
+                  <![CDATA[class MyClass(GeneratedClass):
+
+    def __init__(self):
+        GeneratedClass.__init__(self)
+
+    def onLoad(self):
+        pass
+
+    def onUnload(self):
+        pass
+
+    def onInput_onStart(self):
+
+        import socket
+        import time
+        from naoqi import ALProxy
+
+        PORT = 5007
+
+        try:
+
+            # ==========================================
+            # GET LAPTOP IP FROM MEMORY
+            # ==========================================
+
+            memory = ALProxy(
+                "ALMemory",
+                "127.0.0.1",
+                9559
+            )
+
+            SERVER_IP = memory.getData(
+                "motionMate/LaptopIP"
+            )
+
+            if not SERVER_IP:
+
+                self.logger.error(
+                    "Laptop IP is not available."
+                )
+
+                self.onStopped()
+                return
+
+
+            self.logger.info(
+                "Using laptop IP: "
+                + str(SERVER_IP)
+            )
+
+
+            # ==========================================
+            # SHOW Q2 IMAGE
+            # ==========================================
+
+            client = socket.socket(
+                socket.AF_INET,
+                socket.SOCK_STREAM
+            )
+
+            client.settimeout(10)
+
+            client.connect(
+                (SERVER_IP, PORT)
+            )
+
+            client.sendall(
+                "SHOW_Q2\n"
+            )
+
+            response = client.recv(1024)
+
+            self.logger.info(
+                "SHOW_Q2 response: "
+                + str(response)
+            )
+
+            client.close()
+
+
+            # ==========================================
+            # LOOK AT SCREEN ON THE LEFT
+            # ==========================================
+
+            motion = ALProxy(
+                "ALMotion",
+                "127.0.0.1",
+                9559
+            )
+
+            motion.setStiffnesses(
+                "Head",
+                1.0
+            )
+
+            # Look farther left toward the screen and keep looking there while the question is spoken
+            motion.angleInterpolationWithSpeed(
+                "HeadYaw",
+                0.85,
+                0.15
+            )
+
+            time.sleep(0.3)
+
+
+        except Exception as error:
+
+            self.logger.error(
+                "SHOW_Q2 error: "
+                + str(error)
+            )
+
+
+        self.onStopped()
+
+
+    def onInput_onStop(self):
+
+        self.onStopped()]]>
+                </content>
+              </script>
+              <Input name="onLoad" type="1" type_size="1" nature="0" inner="1" tooltip="Signal sent when diagram is loaded." id="1" />
+              <Input name="onStart" type="1" type_size="1" nature="2" inner="0" tooltip="Box behavior starts when a signal is received on this input." id="2" />
+              <Input name="onStop" type="1" type_size="1" nature="3" inner="0" tooltip="Box behavior stops when a signal is received on this input." id="3" />
+              <Output name="onStopped" type="1" type_size="1" nature="1" inner="0" tooltip="Signal sent when box behavior is finished." id="4" />
+            </Box>
+            <Box name="Python Script (1)" id="7" localization="8" tooltip="This box contains a basic python script and can be used to create any python script box you would like.&#x0A;&#x0A;To edit its script, double-click on it." x="175" y="970">
+              <bitmap>media/images/box/box-python-script.png</bitmap>
+              <script language="4">
+                <content>
+                  <![CDATA[class MyClass(GeneratedClass):
+
+    def __init__(self):
+        GeneratedClass.__init__(self)
+
+    def onLoad(self):
+        pass
+
+    def onUnload(self):
+        pass
+
+    def onInput_onStart(self):
+
+        import socket
+        import time
+        from naoqi import ALProxy
+
+        PORT = 5007
+
+        try:
+
+            # ==========================================
+            # GET LAPTOP IP FROM MEMORY
+            # ==========================================
+
+            memory = ALProxy(
+                "ALMemory",
+                "127.0.0.1",
+                9559
+            )
+
+            SERVER_IP = memory.getData(
+                "motionMate/LaptopIP"
+            )
+
+            if not SERVER_IP:
+
+                self.logger.error(
+                    "Laptop IP is not available."
+                )
+
+                self.onStopped()
+                return
+
+
+            self.logger.info(
+                "Using laptop IP: "
+                + str(SERVER_IP)
+            )
+
+
+            # ==========================================
+            # SHOW Q3 IMAGE
+            # ==========================================
+
+            client = socket.socket(
+                socket.AF_INET,
+                socket.SOCK_STREAM
+            )
+
+            client.settimeout(10)
+
+            client.connect(
+                (SERVER_IP, PORT)
+            )
+
+            client.sendall(
+                "SHOW_Q3\n"
+            )
+
+            response = client.recv(1024)
+
+            self.logger.info(
+                "SHOW_Q3 response: "
+                + str(response)
+            )
+
+            client.close()
+
+
+            # ==========================================
+            # LOOK AT SCREEN ON THE LEFT
+            # ==========================================
+
+            motion = ALProxy(
+                "ALMotion",
+                "127.0.0.1",
+                9559
+            )
+
+            motion.setStiffnesses(
+                "Head",
+                1.0
+            )
+
+            # Look farther left toward the screen and keep looking there while the question is spoken
+            motion.angleInterpolationWithSpeed(
+                "HeadYaw",
+                0.85,
+                0.15
+            )
+
+            time.sleep(0.3)
+
+
+        except Exception as error:
+
+            self.logger.error(
+                "SHOW_Q3 error: "
+                + str(error)
+            )
+
+
+        self.onStopped()
+
+
+    def onInput_onStop(self):
+
+        self.onStopped()]]>
+                </content>
+              </script>
+              <Input name="onLoad" type="1" type_size="1" nature="0" inner="1" tooltip="Signal sent when diagram is loaded." id="1" />
+              <Input name="onStart" type="1" type_size="1" nature="2" inner="0" tooltip="Box behavior starts when a signal is received on this input." id="2" />
+              <Input name="onStop" type="1" type_size="1" nature="3" inner="0" tooltip="Box behavior stops when a signal is received on this input." id="3" />
+              <Output name="onStopped" type="1" type_size="1" nature="1" inner="0" tooltip="Signal sent when box behavior is finished." id="4" />
+            </Box>
+            <Box name="Python Script (2)" id="8" localization="8" tooltip="This box contains a basic python script and can be used to create any python script box you would like.&#x0A;&#x0A;To edit its script, double-click on it." x="174" y="1183">
+              <bitmap>media/images/box/box-python-script.png</bitmap>
+              <script language="4">
+                <content>
+                  <![CDATA[import socket
+import time
+import threading
+import os
+
+from naoqi import ALProxy
+
+
+class MyClass(GeneratedClass):
+
+    def __init__(self):
+        GeneratedClass.__init__(self)
+
+        self.cancelled = False
+        self.finished = False
+
+        self.tts = None
+        self.audio = None
+        self.recorder = None
+
+
+    def onLoad(self):
+
+        self.cancelled = False
+        self.finished = False
+
+
+    def onUnload(self):
+
+        self.cancelled = True
+        self.cleanup()
+
+
+    def cleanup(self):
+
+        try:
+            if self.recorder is not None:
+                self.recorder.stopMicrophonesRecording()
+        except:
+            pass
+
+        try:
+            if self.audio is not None:
+                self.audio.disableEnergyComputation()
+        except:
+            pass
+
+
+    # ==========================================================
+    # NORMAL FINISH -> CONTINUE TO NEXT BOX
+    # ==========================================================
+
+    def finishBox(self):
+
+        if self.finished:
+            return
+
+        self.finished = True
+        self.cleanup()
+
+        self.onStopped()
+
+
+    # ==========================================================
+    # SESSION END -> DO NOT CONTINUE TO NEXT BOX
+    # ==========================================================
+
+    def stopSessionBox(self):
+
+        if self.finished:
+            return
+
+        self.finished = True
+        self.cancelled = True
+
+        self.cleanup()
+
+        self.logger.info(
+            "Session ended. No output sent to next box."
+        )
+
+        # Do NOT call self.onStopped()
+        # so SHOW_Q4 will NOT start.
+
+
+    # ==========================================================
+    # SMALL NOD
+    # ==========================================================
+
+    def smallNod(self):
+
+        try:
+
+            motion = ALProxy(
+                "ALMotion",
+                "127.0.0.1",
+                9559
+            )
+
+            motion.setStiffnesses(
+                "Head",
+                1.0
+            )
+
+            motion.angleInterpolationWithSpeed(
+                "HeadPitch",
+                0.20,
+                0.15
+            )
+
+            motion.angleInterpolationWithSpeed(
+                "HeadPitch",
+                0.0,
+                0.15
+            )
+
+        except Exception as error:
+
+            self.logger.error(
+                "Nod error: "
+                + str(error)
+            )
+
+
+    # ==========================================================
+    # GOODBYE WAVE
+    # ==========================================================
+
+    def goodbyeWave(self):
+
+        try:
+
+            motion = ALProxy(
+                "ALMotion",
+                "127.0.0.1",
+                9559
+            )
+
+            motion.setStiffnesses(
+                "RArm",
+                1.0
+            )
+
+            names = [
+                "RShoulderPitch",
+                "RShoulderRoll",
+                "RElbowYaw",
+                "RElbowRoll"
+            ]
+
+            wave_pose = [
+                0.3,
+                -0.3,
+                1.2,
+                0.8
+            ]
+
+            motion.angleInterpolationWithSpeed(
+                names,
+                wave_pose,
+                0.2
+            )
+
+            for i in range(2):
+
+                motion.angleInterpolationWithSpeed(
+                    "RElbowYaw",
+                    0.6,
+                    0.25
+                )
+
+                motion.angleInterpolationWithSpeed(
+                    "RElbowYaw",
+                    1.3,
+                    0.25
+                )
+
+
+            rest_pose = [
+                1.4,
+                -0.15,
+                1.2,
+                0.4
+            ]
+
+            motion.angleInterpolationWithSpeed(
+                names,
+                rest_pose,
+                0.15
+            )
+
+        except Exception as error:
+
+            self.logger.error(
+                "Goodbye wave error: "
+                + str(error)
+            )
+
+
+    # ==========================================================
+    # NO RESPONSE
+    # ==========================================================
+
+    def sendNoResponse(
+        self,
+        laptop_ip,
+        question,
+        attempt
+    ):
+
+        try:
+
+            client = socket.socket(
+                socket.AF_INET,
+                socket.SOCK_STREAM
+            )
+
+            client.settimeout(10)
+
+            client.connect(
+                (laptop_ip, 5005)
+            )
+
+            message = (
+                "NO_RESPONSE|%s|%d\n"
+                % (
+                    question,
+                    attempt
+                )
+            )
+
+            client.sendall(message)
+
+            client.recv(1024)
+
+            client.close()
+
+        except Exception as error:
+
+            self.logger.error(
+                "NO_RESPONSE error: "
+                + str(error)
+            )
+
+
+    # ==========================================================
+    # SESSION END
+    # ==========================================================
+
+    def sendSessionEnd(
+        self,
+        laptop_ip,
+        reason
+    ):
+
+        try:
+
+            client = socket.socket(
+                socket.AF_INET,
+                socket.SOCK_STREAM
+            )
+
+            client.settimeout(10)
+
+            client.connect(
+                (laptop_ip, 5005)
+            )
+
+            message = (
+                "SESSION_END|%s\n"
+                % reason
+            )
+
+            client.sendall(message)
+
+            client.recv(1024)
+
+            client.close()
+
+        except Exception as error:
+
+            self.logger.error(
+                "SESSION_END error: "
+                + str(error)
+            )
+
+
+    # ==========================================================
+    # CHILD EMOTION ANSWER
+    # ==========================================================
+
+    def sendEmotionAudio(
+        self,
+        laptop_ip,
+        question,
+        attempt,
+        response_time,
+        audio_path
+    ):
+
+        try:
+
+            audio_size = os.path.getsize(
+                audio_path
+            )
+
+            client = socket.socket(
+                socket.AF_INET,
+                socket.SOCK_STREAM
+            )
+
+            client.settimeout(120)
+
+            client.connect(
+                (laptop_ip, 5005)
+            )
+
+            header = (
+                "EMOTION_AUDIO|%s|%d|%.2f|%d\n"
+                % (
+                    question,
+                    attempt,
+                    response_time,
+                    audio_size
+                )
+            )
+
+            client.sendall(header)
+
+            audio_file = open(
+                audio_path,
+                "rb"
+            )
+
+            while True:
+
+                data = audio_file.read(4096)
+
+                if not data:
+                    break
+
+                client.sendall(data)
+
+            audio_file.close()
+
+            response = client.recv(4096)
+
+            client.close()
+
+            return response
+
+        except Exception as error:
+
+            self.logger.error(
+                "Emotion audio error: "
+                + str(error)
+            )
+
+            return "SERVER_ERROR"
+
+
+    # ==========================================================
+    # YES / NO CONFIRMATION
+    # ==========================================================
+
+    def sendConfirmationAudio(
+        self,
+        laptop_ip,
+        question,
+        attempt,
+        audio_path
+    ):
+
+        try:
+
+            audio_size = os.path.getsize(
+                audio_path
+            )
+
+            client = socket.socket(
+                socket.AF_INET,
+                socket.SOCK_STREAM
+            )
+
+            client.settimeout(120)
+
+            client.connect(
+                (laptop_ip, 5005)
+            )
+
+            header = (
+                "CONFIRM_AUDIO|%s|%d|%d\n"
+                % (
+                    question,
+                    attempt,
+                    audio_size
+                )
+            )
+
+            client.sendall(header)
+
+            audio_file = open(
+                audio_path,
+                "rb"
+            )
+
+            while True:
+
+                data = audio_file.read(4096)
+
+                if not data:
+                    break
+
+                client.sendall(data)
+
+            audio_file.close()
+
+            response = client.recv(4096)
+
+            client.close()
+
+            return response
+
+        except Exception as error:
+
+            self.logger.error(
+                "Confirmation audio error: "
+                + str(error)
+            )
+
+            return "SERVER_ERROR"
+
+
+    # ==========================================================
+    # PRIMARY ANSWER CAMERA WINDOW
+    # ==========================================================
+
+    def sendAnswerRecordingEvent(
+        self, laptop_ip, event_name, question, attempt, status=None
+    ):
+
+        try:
+            client = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+            client.settimeout(0.5)
+            client.connect((laptop_ip, 5005))
+
+            if event_name == "ANSWER_RECORDING_START":
+                message = "ANSWER_RECORDING_START|%s|%d\n" % (question, attempt)
+            else:
+                message = "ANSWER_RECORDING_END|%s|%d|%s\n" % (
+                    question, attempt, status
+                )
+
+            client.sendall(message)
+            client.close()
+
+        except Exception as error:
+            self.logger.error(event_name + " error: " + str(error))
+
+
+    # ==========================================================
+    # LISTEN
+    # ==========================================================
+
+    def waitForSpeech(
+        self,
+        audio_path,
+        start_timeout,
+        end_silence,
+        voice_threshold,
+        laptop_ip=None,
+        question=None,
+        attempt=None,
+        camera_window=False
+    ):
+
+        try:
+            self.recorder.stopMicrophonesRecording()
+        except:
+            pass
+
+
+        if camera_window:
+            self.sendAnswerRecordingEvent(
+                laptop_ip,
+                "ANSWER_RECORDING_START",
+                question,
+                attempt
+            )
+
+        self.recorder.startMicrophonesRecording(
+            audio_path,
+            "wav",
+            16000,
+            [0, 0, 1, 0]
+        )
+
+
+        start_time = time.time()
+
+        speech_started = False
+        consecutive_voice = 0
+        max_energy_seen = 0.0
+
+
+        while (
+            not self.cancelled
+            and
+            (
+                time.time()
+                - start_time
+            ) < start_timeout
+        ):
+
+            energy = self.audio.getFrontMicEnergy()
+
+
+            if energy >= voice_threshold:
+                consecutive_voice += 1
+            else:
+                consecutive_voice = 0
+
+
+            if consecutive_voice >= 2:
+
+                speech_started = True
+
+                response_time = (
+                    time.time()
+                    - start_time
+                )
+
+                break
+
+
+            time.sleep(0.1)
+
+
+        if not speech_started:
+
+            try:
+                self.recorder.stopMicrophonesRecording()
+            except:
+                pass
+
+            if camera_window:
+                self.sendAnswerRecordingEvent(
+                    laptop_ip,
+                    "ANSWER_RECORDING_END",
+                    question,
+                    attempt,
+                    "NO_RESPONSE"
+                )
+
+            return False, 0.0
+
+
+        last_voice_time = time.time()
+
+
+        while not self.cancelled:
+
+            energy = self.audio.getFrontMicEnergy()
+
+
+            if energy >= voice_threshold:
+
+                last_voice_time = time.time()
+
+
+            if (
+                time.time()
+                - last_voice_time
+            ) >= end_silence:
+
+                break
+
+
+            time.sleep(0.1)
+
+
+        try:
+            self.recorder.stopMicrophonesRecording()
+        except:
+            pass
+
+        if camera_window:
+            self.sendAnswerRecordingEvent(
+                laptop_ip,
+                "ANSWER_RECORDING_END",
+                question,
+                attempt,
+                "ANSWERED"
+            )
+
+        return True, response_time
+
+
+    # ==========================================================
+    # Q3
+    # ==========================================================
+
+    def runQ3(self):
+
+        QUESTION_ID = "Q3"
+
+        START_TIMEOUT = 10.0
+        END_SILENCE = 5.0
+        LISTEN_DELAY = 0.8
+        MAX_ATTEMPTS = 3
+        VOICE_THRESHOLD = 700.0
+
+
+        no_response_attempt_2 = (
+            "I didn't hear you. How is the person feeling?"
+        )
+
+
+        no_response_attempt_3 = (
+            "What do you think?"
+        )
+
+
+        try:
+
+            self.tts = ALProxy(
+                "ALTextToSpeech",
+                "127.0.0.1",
+                9559
+            )
+
+            self.audio = ALProxy(
+                "ALAudioDevice",
+                "127.0.0.1",
+                9559
+            )
+
+            self.recorder = ALProxy(
+                "ALAudioRecorder",
+                "127.0.0.1",
+                9559
+            )
+
+            memory = ALProxy(
+                "ALMemory",
+                "127.0.0.1",
+                9559
+            )
+
+
+            # ==========================================
+            # GET LAPTOP IP
+            # ==========================================
+
+            LAPTOP_IP = memory.getData(
+                "motionMate/LaptopIP"
+            )
+
+
+            if not LAPTOP_IP:
+
+                self.logger.error(
+                    "Laptop IP is not available."
+                )
+
+                self.finishBox()
+                return
+
+
+            try:
+
+                previous_no_response_3 = (
+                    memory.getData(
+                        "motionMate/PreviousQuestionNoResponse3"
+                    )
+                )
+
+            except:
+
+                previous_no_response_3 = False
+
+
+            self.audio.enableEnergyComputation()
+
+
+            # Question has finished. Face the child before opening the response turn.
+            try:
+                motion = ALProxy(
+                    "ALMotion",
+                    "127.0.0.1",
+                    9559
+                )
+                motion.setStiffnesses(
+                    "Head",
+                    1.0
+                )
+                motion.angleInterpolationWithSpeed(
+                    "HeadYaw",
+                    0.0,
+                    0.18
+                )
+            except Exception as error:
+                self.logger.error(
+                    "Head return error: " + str(error)
+                )
+
+
+            for attempt in range(
+                1,
+                MAX_ATTEMPTS + 1
+            ):
+
+                if self.cancelled:
+                    return
+
+
+                if attempt == 2:
+
+                    self.tts.say(
+                        no_response_attempt_2
+                    )
+
+
+                elif attempt == 3:
+
+                    self.tts.say(
+                        no_response_attempt_3
+                    )
+
+
+                time.sleep(
+                    LISTEN_DELAY
+                )
+
+
+                answer_path = (
+                    "/home/nao/"
+                    "motionMate_Q3_answer_%d.wav"
+                    % attempt
+                )
+
+
+
+                speech_started, response_time = (
+                    self.waitForSpeech(
+                        answer_path,
+                        START_TIMEOUT,
+                        END_SILENCE,
+                        VOICE_THRESHOLD,
+                        LAPTOP_IP,
+                        QUESTION_ID,
+                        attempt,
+                        True
+                    )
+                )
+
+
+                if self.cancelled:
+                    return
+
+
+                # ==================================================
+                # NO RESPONSE
+                # ==================================================
+
+                if not speech_started:
+
+                    self.sendNoResponse(
+                        LAPTOP_IP,
+                        QUESTION_ID,
+                        attempt
+                    )
+
+
+                    # Q2 = NO RESPONSE x3
+                    # Q3 = NO RESPONSE on first attempt
+                    # END SESSION
+
+                    if (
+                        previous_no_response_3
+                        and
+                        attempt == 1
+                    ):
+
+                        memory.insertData(
+                            "motionMate/SessionEnded",
+                            True
+                        )
+
+
+                        self.sendSessionEnd(
+                            LAPTOP_IP,
+                            "CONTINUED_NO_RESPONSE"
+                        )
+
+
+                        self.tts.say(
+                            "That's okay. "
+                            "Thank you for trying. "
+                            "You did a good job today. "
+                            "Thank you for spending time with me."
+                        )
+
+
+                        self.goodbyeWave()
+
+
+                        self.tts.say(
+                            "See you next time!"
+                        )
+
+
+                        # STOP HERE.
+                        # SHOW_Q4 WILL NOT START.
+                        self.stopSessionBox()
+
+                        return
+
+
+                    if attempt == MAX_ATTEMPTS:
+
+                        memory.insertData(
+                            "motionMate/PreviousQuestionNoResponse3",
+                            True
+                        )
+
+
+                        self.tts.say(
+                            "That's okay. "
+                            "Let's try another picture."
+                        )
+
+
+                        # This is NOT the end yet.
+                        # Continue to Q4.
+                        self.finishBox()
+                        return
+
+
+                    continue
+
+
+                # ==================================================
+                # CHILD ANSWERED
+                # ==================================================
+
+
+                # Give the child a short two-second pause after finishing the answer.
+                time.sleep(2.0)
+
+
+                emotion_response = (
+                    self.sendEmotionAudio(
+                        LAPTOP_IP,
+                        QUESTION_ID,
+                        attempt,
+                        response_time,
+                        answer_path
+                    )
+                )
+
+
+                parts = (
+                    str(emotion_response)
+                    .strip()
+                    .split("|")
+                )
+
+
+                if (
+                    len(parts) < 2
+                    or
+                    parts[0] != "EMOTION"
+                ):
+
+                    self.logger.error(
+                        "Unexpected emotion response: "
+                        + str(emotion_response)
+                    )
+
+                    self.finishBox()
+                    return
+
+
+                detected_emotion = (
+                    parts[1].strip().upper()
+                )
+
+
+
+                memory.insertData(
+                    "motionMate/PreviousQuestionNoResponse3",
+                    False
+                )
+
+
+                self.smallNod()
+
+
+
+                if detected_emotion == "UNCLEAR":
+                    self.tts.say("Okay.")
+                    self.finishBox()
+                    return
+
+
+                if detected_emotion == "HAPPY":
+
+                    confirmation_question = (
+                        "Do you think the person is happy?"
+                    )
+
+
+                elif detected_emotion == "SAD":
+
+                    confirmation_question = (
+                        "Do you think the person is sad?"
+                    )
+
+
+                elif detected_emotion == "ANGRY":
+
+                    confirmation_question = (
+                        "Do you think the person is angry?"
+                    )
+
+
+                elif detected_emotion == "NEUTRAL":
+
+                    confirmation_question = (
+                        "Do you think the person looks neutral?"
+                    )
+
+                else:
+                    self.logger.error(
+                        "Unexpected emotion label: " + str(detected_emotion)
+                    )
+                    self.tts.say("Okay.")
+                    self.finishBox()
+                    return
+
+
+
+                self.tts.say(
+                    confirmation_question
+                )
+
+
+                time.sleep(
+                    LISTEN_DELAY
+                )
+
+
+                confirmation_path = (
+                    "/home/nao/"
+                    "motionMate_Q3_confirmation.wav"
+                )
+
+
+                confirmation_started, dummy_time = (
+                    self.waitForSpeech(
+                        confirmation_path,
+                        START_TIMEOUT,
+                        END_SILENCE,
+                        VOICE_THRESHOLD
+                    )
+                )
+
+
+                if self.cancelled:
+                    return
+
+
+                if confirmation_started:
+
+                    confirmation_response = (
+                        self.sendConfirmationAudio(
+                            LAPTOP_IP,
+                            QUESTION_ID,
+                            attempt,
+                            confirmation_path
+                        )
+                    )
+
+
+                    self.logger.info(
+                        "Confirmation response: "
+                        + str(
+                            confirmation_response
+                        )
+                    )
+
+
+                else:
+
+                    self.logger.info(
+                        "Q3 confirmation: NO RESPONSE"
+                    )
+
+
+                self.smallNod()
+
+
+                self.tts.say(
+                    "Okay."
+                )
+
+
+                # NORMAL CASE:
+                # Continue to SHOW_Q4
+                self.finishBox()
+                return
+
+
+            self.finishBox()
+
+
+        except Exception as error:
+
+            self.logger.error(
+                "Q3 interaction error: "
+                + str(error)
+            )
+
+            self.finishBox()
+
+
+    def onInput_onStart(self):
+
+        self.cancelled = False
+        self.finished = False
+
+
+        worker = threading.Thread(
+            target=self.runQ3
+        )
+
+        worker.daemon = True
+        worker.start()
+
+
+    def onInput_onStop(self):
+
+        self.cancelled = True
+
+        self.cleanup()
+
+
+        try:
+
+            if self.tts is not None:
+                self.tts.stopAll()
+
+        except:
+            pass
+
+
+        self.finishBox()]]>
+                </content>
+              </script>
+              <Input name="onLoad" type="1" type_size="1" nature="0" inner="1" tooltip="Signal sent when diagram is loaded." id="1" />
+              <Input name="onStart" type="1" type_size="1" nature="2" inner="0" tooltip="Box behavior starts when a signal is received on this input." id="2" />
+              <Input name="onStop" type="1" type_size="1" nature="3" inner="0" tooltip="Box behavior stops when a signal is received on this input." id="3" />
+              <Output name="onStopped" type="1" type_size="1" nature="1" inner="0" tooltip="Signal sent when box behavior is finished." id="4" />
+            </Box>
+            <Box name="Python Script (3)" id="9" localization="8" tooltip="This box contains a basic python script and can be used to create any python script box you would like.&#x0A;&#x0A;To edit its script, double-click on it." x="184" y="1523">
+              <bitmap>media/images/box/box-python-script.png</bitmap>
+              <script language="4">
+                <content>
+                  <![CDATA[import socket
+import time
+import threading
+import os
+
+from naoqi import ALProxy
+
+
+class MyClass(GeneratedClass):
+
+    def __init__(self):
+        GeneratedClass.__init__(self)
+
+        self.cancelled = False
+        self.finished = False
+
+        self.tts = None
+        self.audio = None
+        self.recorder = None
+
+
+    def onLoad(self):
+
+        self.cancelled = False
+        self.finished = False
+
+
+    def onUnload(self):
+
+        self.cancelled = True
+        self.cleanup()
+
+
+    def cleanup(self):
+
+        try:
+            if self.recorder is not None:
+                self.recorder.stopMicrophonesRecording()
+        except:
+            pass
+
+        try:
+            if self.audio is not None:
+                self.audio.disableEnergyComputation()
+        except:
+            pass
+
+
+    def finishBox(self):
+
+        if self.finished:
+            return
+
+        self.finished = True
+        self.cleanup()
+        self.onStopped()
+
+
+    # ==========================================================
+    # SMALL NOD
+    # ==========================================================
+
+    def smallNod(self):
+
+        try:
+
+            motion = ALProxy(
+                "ALMotion",
+                "127.0.0.1",
+                9559
+            )
+
+            motion.setStiffnesses(
+                "Head",
+                1.0
+            )
+
+            motion.angleInterpolationWithSpeed(
+                "HeadPitch",
+                0.20,
+                0.15
+            )
+
+            motion.angleInterpolationWithSpeed(
+                "HeadPitch",
+                0.0,
+                0.15
+            )
+
+        except Exception as error:
+
+            self.logger.error(
+                "Nod error: "
+                + str(error)
+            )
+
+
+    # ==========================================================
+    # GOODBYE WAVE
+    # ==========================================================
+
+    def goodbyeWave(self):
+
+        try:
+
+            motion = ALProxy(
+                "ALMotion",
+                "127.0.0.1",
+                9559
+            )
+
+            motion.setStiffnesses(
+                "RArm",
+                1.0
+            )
+
+            names = [
+                "RShoulderPitch",
+                "RShoulderRoll",
+                "RElbowYaw",
+                "RElbowRoll"
+            ]
+
+            wave_pose = [
+                0.3,
+                -0.3,
+                1.2,
+                0.8
+            ]
+
+            motion.angleInterpolationWithSpeed(
+                names,
+                wave_pose,
+                0.2
+            )
+
+            for i in range(2):
+
+                motion.angleInterpolationWithSpeed(
+                    "RElbowYaw",
+                    0.6,
+                    0.25
+                )
+
+                motion.angleInterpolationWithSpeed(
+                    "RElbowYaw",
+                    1.3,
+                    0.25
+                )
+
+
+            rest_pose = [
+                1.4,
+                -0.15,
+                1.2,
+                0.4
+            ]
+
+            motion.angleInterpolationWithSpeed(
+                names,
+                rest_pose,
+                0.15
+            )
+
+        except Exception as error:
+
+            self.logger.error(
+                "Goodbye wave error: "
+                + str(error)
+            )
+
+
+    # ==========================================================
+    # NO RESPONSE
+    # ==========================================================
+
+    def sendNoResponse(
+        self,
+        laptop_ip,
+        question,
+        attempt
+    ):
+
+        try:
+
+            client = socket.socket(
+                socket.AF_INET,
+                socket.SOCK_STREAM
+            )
+
+            client.settimeout(10)
+
+            client.connect(
+                (laptop_ip, 5005)
+            )
+
+            message = (
+                "NO_RESPONSE|%s|%d\n"
+                % (
+                    question,
+                    attempt
+                )
+            )
+
+            client.sendall(message)
+
+            client.recv(1024)
+
+            client.close()
+
+        except Exception as error:
+
+            self.logger.error(
+                "NO_RESPONSE error: "
+                + str(error)
+            )
+
+
+    # ==========================================================
+    # SESSION END
+    # ==========================================================
+
+    def sendSessionEnd(
+        self,
+        laptop_ip,
+        reason
+    ):
+
+        try:
+
+            client = socket.socket(
+                socket.AF_INET,
+                socket.SOCK_STREAM
+            )
+
+            client.settimeout(10)
+
+            client.connect(
+                (laptop_ip, 5005)
+            )
+
+            message = (
+                "SESSION_END|%s\n"
+                % reason
+            )
+
+            client.sendall(message)
+
+            client.recv(1024)
+
+            client.close()
+
+        except Exception as error:
+
+            self.logger.error(
+                "SESSION_END error: "
+                + str(error)
+            )
+
+
+    # ==========================================================
+    # CHILD EMOTION ANSWER
+    # ==========================================================
+
+    def sendEmotionAudio(
+        self,
+        laptop_ip,
+        question,
+        attempt,
+        response_time,
+        audio_path
+    ):
+
+        try:
+
+            audio_size = os.path.getsize(
+                audio_path
+            )
+
+            client = socket.socket(
+                socket.AF_INET,
+                socket.SOCK_STREAM
+            )
+
+            client.settimeout(120)
+
+            client.connect(
+                (laptop_ip, 5005)
+            )
+
+            header = (
+                "EMOTION_AUDIO|%s|%d|%.2f|%d\n"
+                % (
+                    question,
+                    attempt,
+                    response_time,
+                    audio_size
+                )
+            )
+
+            client.sendall(header)
+
+            audio_file = open(
+                audio_path,
+                "rb"
+            )
+
+            while True:
+
+                data = audio_file.read(4096)
+
+                if not data:
+                    break
+
+                client.sendall(data)
+
+            audio_file.close()
+
+            response = client.recv(4096)
+
+            client.close()
+
+            return response
+
+        except Exception as error:
+
+            self.logger.error(
+                "Emotion audio error: "
+                + str(error)
+            )
+
+            return "SERVER_ERROR"
+
+
+    # ==========================================================
+    # YES / NO CONFIRMATION
+    # ==========================================================
+
+    def sendConfirmationAudio(
+        self,
+        laptop_ip,
+        question,
+        attempt,
+        audio_path
+    ):
+
+        try:
+
+            audio_size = os.path.getsize(
+                audio_path
+            )
+
+            client = socket.socket(
+                socket.AF_INET,
+                socket.SOCK_STREAM
+            )
+
+            client.settimeout(120)
+
+            client.connect(
+                (laptop_ip, 5005)
+            )
+
+            header = (
+                "CONFIRM_AUDIO|%s|%d|%d\n"
+                % (
+                    question,
+                    attempt,
+                    audio_size
+                )
+            )
+
+            client.sendall(header)
+
+            audio_file = open(
+                audio_path,
+                "rb"
+            )
+
+            while True:
+
+                data = audio_file.read(4096)
+
+                if not data:
+                    break
+
+                client.sendall(data)
+
+            audio_file.close()
+
+            response = client.recv(4096)
+
+            client.close()
+
+            return response
+
+        except Exception as error:
+
+            self.logger.error(
+                "Confirmation audio error: "
+                + str(error)
+            )
+
+            return "SERVER_ERROR"
+
+
+    # ==========================================================
+    # PRIMARY ANSWER CAMERA WINDOW
+    # ==========================================================
+
+    def sendAnswerRecordingEvent(
+        self, laptop_ip, event_name, question, attempt, status=None
+    ):
+
+        try:
+            client = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+            client.settimeout(0.5)
+            client.connect((laptop_ip, 5005))
+
+            if event_name == "ANSWER_RECORDING_START":
+                message = "ANSWER_RECORDING_START|%s|%d\n" % (question, attempt)
+            else:
+                message = "ANSWER_RECORDING_END|%s|%d|%s\n" % (
+                    question, attempt, status
+                )
+
+            client.sendall(message)
+            client.close()
+
+        except Exception as error:
+            self.logger.error(event_name + " error: " + str(error))
+
+
+    # ==========================================================
+    # LISTEN
+    # ==========================================================
+
+    def waitForSpeech(
+        self,
+        audio_path,
+        start_timeout,
+        end_silence,
+        voice_threshold,
+        laptop_ip=None,
+        question=None,
+        attempt=None,
+        camera_window=False
+    ):
+
+        try:
+            self.recorder.stopMicrophonesRecording()
+        except:
+            pass
+
+
+        if camera_window:
+            self.sendAnswerRecordingEvent(
+                laptop_ip,
+                "ANSWER_RECORDING_START",
+                question,
+                attempt
+            )
+
+        self.recorder.startMicrophonesRecording(
+            audio_path,
+            "wav",
+            16000,
+            [0, 0, 1, 0]
+        )
+
+
+        start_time = time.time()
+
+        speech_started = False
+        consecutive_voice = 0
+        max_energy_seen = 0.0
+
+
+        while (
+            not self.cancelled
+            and
+            (
+                time.time()
+                - start_time
+            ) < start_timeout
+        ):
+
+            energy = self.audio.getFrontMicEnergy()
+
+
+            if energy >= voice_threshold:
+                consecutive_voice += 1
+            else:
+                consecutive_voice = 0
+
+
+            if consecutive_voice >= 2:
+
+                speech_started = True
+
+                response_time = (
+                    time.time()
+                    - start_time
+                )
+
+                break
+
+
+            time.sleep(0.1)
+
+
+        if not speech_started:
+
+            try:
+                self.recorder.stopMicrophonesRecording()
+            except:
+                pass
+
+            if camera_window:
+                self.sendAnswerRecordingEvent(
+                    laptop_ip,
+                    "ANSWER_RECORDING_END",
+                    question,
+                    attempt,
+                    "NO_RESPONSE"
+                )
+
+            return False, 0.0
+
+
+        last_voice_time = time.time()
+
+
+        while not self.cancelled:
+
+            energy = self.audio.getFrontMicEnergy()
+
+
+            if energy >= voice_threshold:
+
+                last_voice_time = time.time()
+
+
+            if (
+                time.time()
+                - last_voice_time
+            ) >= end_silence:
+
+                break
+
+
+            time.sleep(0.1)
+
+
+        try:
+            self.recorder.stopMicrophonesRecording()
+        except:
+            pass
+
+        if camera_window:
+            self.sendAnswerRecordingEvent(
+                laptop_ip,
+                "ANSWER_RECORDING_END",
+                question,
+                attempt,
+                "ANSWERED"
+            )
+
+        return True, response_time
+
+
+    # ==========================================================
+    # Q4
+    # ==========================================================
+
+    def runQ4(self):
+
+        QUESTION_ID = "Q4"
+
+        START_TIMEOUT = 10.0
+        END_SILENCE = 5.0
+        LISTEN_DELAY = 0.8
+        MAX_ATTEMPTS = 3
+        VOICE_THRESHOLD = 700.0
+
+
+        no_response_attempt_2 = (
+            "I didn't hear you. How is the person feeling?"
+        )
+
+
+        no_response_attempt_3 = (
+            "What do you think?"
+        )
+
+
+        try:
+
+            self.tts = ALProxy(
+                "ALTextToSpeech",
+                "127.0.0.1",
+                9559
+            )
+
+            self.audio = ALProxy(
+                "ALAudioDevice",
+                "127.0.0.1",
+                9559
+            )
+
+            self.recorder = ALProxy(
+                "ALAudioRecorder",
+                "127.0.0.1",
+                9559
+            )
+
+            memory = ALProxy(
+                "ALMemory",
+                "127.0.0.1",
+                9559
+            )
+
+
+            # ==========================================
+            # GET LAPTOP IP AUTOMATICALLY
+            # ==========================================
+
+            LAPTOP_IP = memory.getData(
+                "motionMate/LaptopIP"
+            )
+
+
+            if not LAPTOP_IP:
+
+                self.logger.error(
+                    "Laptop IP is not available."
+                )
+
+                self.finishBox()
+                return
+
+
+            self.logger.info(
+                "Using laptop IP: "
+                + str(LAPTOP_IP)
+            )
+
+
+            try:
+
+                previous_no_response_3 = (
+                    memory.getData(
+                        "motionMate/PreviousQuestionNoResponse3"
+                    )
+                )
+
+            except:
+
+                previous_no_response_3 = False
+
+
+            self.audio.enableEnergyComputation()
+
+
+            # Question has finished. Face the child before opening the response turn.
+            try:
+                motion = ALProxy(
+                    "ALMotion",
+                    "127.0.0.1",
+                    9559
+                )
+                motion.setStiffnesses(
+                    "Head",
+                    1.0
+                )
+                motion.angleInterpolationWithSpeed(
+                    "HeadYaw",
+                    0.0,
+                    0.18
+                )
+            except Exception as error:
+                self.logger.error(
+                    "Head return error: " + str(error)
+                )
+
+
+            for attempt in range(
+                1,
+                MAX_ATTEMPTS + 1
+            ):
+
+                if self.cancelled:
+                    return
+
+
+                if attempt == 2:
+
+                    self.tts.say(
+                        no_response_attempt_2
+                    )
+
+
+                elif attempt == 3:
+
+                    self.tts.say(
+                        no_response_attempt_3
+                    )
+
+
+                time.sleep(
+                    LISTEN_DELAY
+                )
+
+
+                answer_path = (
+                    "/home/nao/"
+                    "motionMate_Q4_answer_%d.wav"
+                    % attempt
+                )
+
+
+
+                speech_started, response_time = (
+                    self.waitForSpeech(
+                        answer_path,
+                        START_TIMEOUT,
+                        END_SILENCE,
+                        VOICE_THRESHOLD,
+                        LAPTOP_IP,
+                        QUESTION_ID,
+                        attempt,
+                        True
+                    )
+                )
+
+
+                if self.cancelled:
+                    return
+
+
+                # ==================================================
+                # NO RESPONSE
+                # ==================================================
+
+                if not speech_started:
+
+                    self.sendNoResponse(
+                        LAPTOP_IP,
+                        QUESTION_ID,
+                        attempt
+                    )
+
+
+                    self.logger.info(
+                        "Q4 Attempt %d: NO RESPONSE"
+                        % attempt
+                    )
+
+
+                    # Q3 = No Response x3
+                    # Q4 = No Response on attempt 1
+                    # END SESSION IMMEDIATELY
+
+                    if (
+                        previous_no_response_3
+                        and
+                        attempt == 1
+                    ):
+
+                        memory.insertData(
+                            "motionMate/SessionEnded",
+                            True
+                        )
+
+
+                        self.sendSessionEnd(
+                            LAPTOP_IP,
+                            "CONTINUED_NO_RESPONSE"
+                        )
+
+
+                        self.tts.say(
+                            "That's okay. "
+                            "Thank you for trying. "
+                            "You did a good job today. "
+                            "Thank you for spending time with me."
+                        )
+
+
+                        self.goodbyeWave()
+
+
+                        self.tts.say(
+                            "See you next time!"
+                        )
+
+
+                        self.finishBox()
+                        return
+
+
+                    # ==============================================
+                    # Q4 itself = No Response x3
+                    # ==============================================
+
+                    if attempt == MAX_ATTEMPTS:
+
+                        memory.insertData(
+                            "motionMate/PreviousQuestionNoResponse3",
+                            True
+                        )
+
+                        memory.insertData(
+                            "motionMate/SessionEnded",
+                            True
+                        )
+
+
+                        self.sendSessionEnd(
+                            LAPTOP_IP,
+                            "LAST_QUESTION_NO_RESPONSE"
+                        )
+
+
+                        self.tts.say(
+                            "That's okay. "
+                            "Thank you for trying. "
+                            "Thank you for spending time with me."
+                        )
+
+
+                        self.goodbyeWave()
+
+
+                        self.tts.say(
+                            "See you next time!"
+                        )
+
+
+                        self.finishBox()
+                        return
+
+
+                    continue
+
+
+                # ==================================================
+                # CHILD ANSWERED
+                # ==================================================
+
+
+                # Give the child a short two-second pause after finishing the answer.
+                time.sleep(2.0)
+
+
+                emotion_response = (
+                    self.sendEmotionAudio(
+                        LAPTOP_IP,
+                        QUESTION_ID,
+                        attempt,
+                        response_time,
+                        answer_path
+                    )
+                )
+
+
+                parts = (
+                    str(emotion_response)
+                    .strip()
+                    .split("|")
+                )
+
+
+                if (
+                    len(parts) < 2
+                    or
+                    parts[0] != "EMOTION"
+                ):
+
+                    self.logger.error(
+                        "Unexpected emotion response: "
+                        + str(emotion_response)
+                    )
+
+                    self.finishBox()
+                    return
+
+
+                detected_emotion = (
+                    parts[1].strip().upper()
+                )
+
+
+
+                memory.insertData(
+                    "motionMate/PreviousQuestionNoResponse3",
+                    False
+                )
+
+
+                self.smallNod()
+
+
+                # ==================================================
+                # REPEAT CHILD'S DETECTED EMOTION
+                # ==========================================================
+
+
+                if detected_emotion == "UNCLEAR":
+                    self.tts.say("Okay.")
+                    memory.insertData("motionMate/SessionEnded", True)
+                    self.sendSessionEnd(LAPTOP_IP, "SESSION_COMPLETED")
+                    self.tts.say("Thank you for spending time with me.")
+                    self.goodbyeWave()
+                    self.tts.say("See you next time!")
+                    self.finishBox()
+                    return
+
+
+                # ==================================================
+                # REPEAT CHILD'S DETECTED EMOTION
+                # ==========================================================
+
+                if detected_emotion == "HAPPY":
+
+                    confirmation_question = (
+                        "Do you think the person is happy?"
+                    )
+
+
+                elif detected_emotion == "SAD":
+
+                    confirmation_question = (
+                        "Do you think the person is sad?"
+                    )
+
+
+                elif detected_emotion == "ANGRY":
+
+                    confirmation_question = (
+                        "Do you think the person is angry?"
+                    )
+
+
+                elif detected_emotion == "NEUTRAL":
+
+                    confirmation_question = (
+                        "Do you think the person looks neutral?"
+                    )
+
+                else:
+                    self.logger.error(
+                        "Unexpected emotion label: " + str(detected_emotion)
+                    )
+                    self.tts.say("Okay.")
+                    memory.insertData("motionMate/SessionEnded", True)
+                    self.sendSessionEnd(LAPTOP_IP, "SESSION_COMPLETED")
+                    self.tts.say("Thank you for spending time with me.")
+                    self.goodbyeWave()
+                    self.tts.say("See you next time!")
+                    self.finishBox()
+                    return
+
+
+
+                self.tts.say(
+                    confirmation_question
+                )
+
+
+                # ==================================================
+                # YES / NO CONFIRMATION
+                # ==========================================================
+
+                time.sleep(
+                    LISTEN_DELAY
+                )
+
+
+                confirmation_path = (
+                    "/home/nao/"
+                    "motionMate_Q4_confirmation.wav"
+                )
+
+
+                confirmation_started, dummy_time = (
+                    self.waitForSpeech(
+                        confirmation_path,
+                        START_TIMEOUT,
+                        END_SILENCE,
+                        VOICE_THRESHOLD
+                    )
+                )
+
+
+                if self.cancelled:
+                    return
+
+
+                if confirmation_started:
+
+                    confirmation_response = (
+                        self.sendConfirmationAudio(
+                            LAPTOP_IP,
+                            QUESTION_ID,
+                            attempt,
+                            confirmation_path
+                        )
+                    )
+
+
+                    self.logger.info(
+                        "Confirmation response: "
+                        + str(
+                            confirmation_response
+                        )
+                    )
+
+
+                else:
+
+                    self.logger.info(
+                        "Q4 confirmation: NO RESPONSE"
+                    )
+
+
+                self.smallNod()
+
+
+                self.tts.say(
+                    "Okay."
+                )
+
+
+                # ==================================================
+                # NORMAL SESSION COMPLETION
+                # ==========================================================
+
+                memory.insertData(
+                    "motionMate/SessionEnded",
+                    True
+                )
+
+
+                self.sendSessionEnd(
+                    LAPTOP_IP,
+                    "SESSION_COMPLETED"
+                )
+
+
+                self.tts.say(
+                    "Thank you for spending time with me."
+                )
+
+
+                self.goodbyeWave()
+
+
+                self.tts.say(
+                    "See you next time!"
+                )
+
+
+                self.finishBox()
+                return
+
+
+            self.finishBox()
+
+
+        except Exception as error:
+
+            self.logger.error(
+                "Q4 interaction error: "
+                + str(error)
+            )
+
+            self.finishBox()
+
+
+    def onInput_onStart(self):
+
+        self.cancelled = False
+        self.finished = False
+
+
+        worker = threading.Thread(
+            target=self.runQ4
+        )
+
+        worker.daemon = True
+        worker.start()
+
+
+    def onInput_onStop(self):
+
+        self.cancelled = True
+
+        self.cleanup()
+
+
+        try:
+
+            if self.tts is not None:
+                self.tts.stopAll()
+
+        except:
+            pass
+
+
+        self.finishBox()]]>
+                </content>
+              </script>
+              <Input name="onLoad" type="1" type_size="1" nature="0" inner="1" tooltip="Signal sent when diagram is loaded." id="1" />
+              <Input name="onStart" type="1" type_size="1" nature="2" inner="0" tooltip="Box behavior starts when a signal is received on this input." id="2" />
+              <Input name="onStop" type="1" type_size="1" nature="3" inner="0" tooltip="Box behavior stops when a signal is received on this input." id="3" />
+              <Output name="onStopped" type="1" type_size="1" nature="1" inner="0" tooltip="Signal sent when box behavior is finished." id="4" />
+            </Box>
+            <Box name="Python Script (1)" id="10" localization="8" tooltip="This box contains a basic python script and can be used to create any python script box you would like.&#x0A;&#x0A;To edit its script, double-click on it." x="160" y="290">
+              <bitmap>media/images/box/box-python-script.png</bitmap>
+              <script language="4">
+                <content>
+                  <![CDATA[class MyClass(GeneratedClass):
+
+    def __init__(self):
+        GeneratedClass.__init__(self)
+
+    def onLoad(self):
+        pass
+
+    def onUnload(self):
+        pass
+
+    def onInput_onStart(self):
+
+        import socket
+        import time
+        from naoqi import ALProxy
+
+        PORT = 5007
+
+        try:
+
+            # ==========================================
+            # GET LAPTOP IP FROM MEMORY
+            # ==========================================
+
+            memory = ALProxy(
+                "ALMemory",
+                "127.0.0.1",
+                9559
+            )
+
+            SERVER_IP = memory.getData(
+                "motionMate/LaptopIP"
+            )
+
+            if not SERVER_IP:
+
+                self.logger.error(
+                    "Laptop IP is not available."
+                )
+
+                self.onStopped()
+                return
+
+
+            self.logger.info(
+                "Using laptop IP: "
+                + str(SERVER_IP)
+            )
+
+
+            # ==========================================
+            # SHOW Q1 IMAGE
+            # ==========================================
+
+            client = socket.socket(
+                socket.AF_INET,
+                socket.SOCK_STREAM
+            )
+
+            client.settimeout(10)
+
+            client.connect(
+                (SERVER_IP, PORT)
+            )
+
+            client.sendall(
+                "SHOW_Q1\n"
+            )
+
+            response = client.recv(1024)
+
+            self.logger.info(
+                "SHOW_Q1 response: "
+                + str(response)
+            )
+
+            client.close()
+
+
+            # ==========================================
+            # LOOK AT SCREEN ON THE LEFT
+            # ==========================================
+
+            motion = ALProxy(
+                "ALMotion",
+                "127.0.0.1",
+                9559
+            )
+
+            motion.setStiffnesses(
+                "Head",
+                1.0
+            )
+
+            # Look farther left toward the screen and keep looking there while the question is spoken
+            motion.angleInterpolationWithSpeed(
+                "HeadYaw",
+                0.85,
+                0.15
+            )
+
+            time.sleep(0.3)
+
+
+        except Exception as error:
+
+            self.logger.error(
+                "SHOW_Q1 error: "
+                + str(error)
+            )
+
+
+        self.onStopped()
+
+
+    def onInput_onStop(self):
+
+        self.onStopped()]]>
+                </content>
+              </script>
+              <Input name="onLoad" type="1" type_size="1" nature="0" inner="1" tooltip="Signal sent when diagram is loaded." id="1" />
+              <Input name="onStart" type="1" type_size="1" nature="2" inner="0" tooltip="Box behavior starts when a signal is received on this input." id="2" />
+              <Input name="onStop" type="1" type_size="1" nature="3" inner="0" tooltip="Box behavior stops when a signal is received on this input." id="3" />
+              <Output name="onStopped" type="1" type_size="1" nature="1" inner="0" tooltip="Signal sent when box behavior is finished." id="4" />
+            </Box>
+            <Box name="Python Script (2)" id="11" localization="8" tooltip="This box contains a basic python script and can be used to create any python script box you would like.&#x0A;&#x0A;To edit its script, double-click on it." x="166" y="487">
+              <bitmap>media/images/box/box-python-script.png</bitmap>
+              <script language="4">
+                <content>
+                  <![CDATA[import socket
+import time
+import threading
+import os
+
+from naoqi import ALProxy
+
+
+class MyClass(GeneratedClass):
+
+    def __init__(self):
+        GeneratedClass.__init__(self)
+
+        self.cancelled = False
+        self.finished = False
+
+        self.tts = None
+        self.audio = None
+        self.recorder = None
+
+
+    def onLoad(self):
+
+        self.cancelled = False
+        self.finished = False
+
+
+    def onUnload(self):
+
+        self.cancelled = True
+        self.cleanup()
+
+
+    def cleanup(self):
+
+        try:
+            if self.recorder is not None:
+                self.recorder.stopMicrophonesRecording()
+        except:
+            pass
+
+        try:
+            if self.audio is not None:
+                self.audio.disableEnergyComputation()
+        except:
+            pass
+
+
+    def finishBox(self):
+
+        if self.finished:
+            return
+
+        self.finished = True
+        self.cleanup()
+        self.onStopped()
+
+
+    # ==========================================================
+    # SMALL NOD
+    # ==========================================================
+
+    def smallNod(self):
+
+        try:
+
+            motion = ALProxy(
+                "ALMotion",
+                "127.0.0.1",
+                9559
+            )
+
+            motion.setStiffnesses(
+                "Head",
+                1.0
+            )
+
+            motion.angleInterpolationWithSpeed(
+                "HeadPitch",
+                0.20,
+                0.15
+            )
+
+            motion.angleInterpolationWithSpeed(
+                "HeadPitch",
+                0.0,
+                0.15
+            )
+
+        except Exception as error:
+
+            self.logger.error(
+                "Nod error: "
+                + str(error)
+            )
+
+
+    # ==========================================================
+    # NO RESPONSE
+    # ==========================================================
+
+    def sendNoResponse(
+        self,
+        laptop_ip,
+        question,
+        attempt
+    ):
+
+        try:
+
+            client = socket.socket(
+                socket.AF_INET,
+                socket.SOCK_STREAM
+            )
+
+            client.settimeout(10)
+
+            client.connect(
+                (laptop_ip, 5005)
+            )
+
+            message = (
+                "NO_RESPONSE|%s|%d\n"
+                % (
+                    question,
+                    attempt
+                )
+            )
+
+            client.sendall(message)
+
+            client.recv(1024)
+
+            client.close()
+
+        except Exception as error:
+
+            self.logger.error(
+                "NO_RESPONSE error: "
+                + str(error)
+            )
+
+
+    # ==========================================================
+    # CHILD EMOTION ANSWER
+    # ==========================================================
+
+    def sendEmotionAudio(
+        self,
+        laptop_ip,
+        question,
+        attempt,
+        response_time,
+        audio_path
+    ):
+
+        try:
+
+            audio_size = os.path.getsize(
+                audio_path
+            )
+
+            client = socket.socket(
+                socket.AF_INET,
+                socket.SOCK_STREAM
+            )
+
+            client.settimeout(120)
+
+            client.connect(
+                (laptop_ip, 5005)
+            )
+
+            header = (
+                "EMOTION_AUDIO|%s|%d|%.2f|%d\n"
+                % (
+                    question,
+                    attempt,
+                    response_time,
+                    audio_size
+                )
+            )
+
+            client.sendall(header)
+
+            audio_file = open(
+                audio_path,
+                "rb"
+            )
+
+            while True:
+
+                data = audio_file.read(4096)
+
+                if not data:
+                    break
+
+                client.sendall(data)
+
+            audio_file.close()
+
+            response = client.recv(4096)
+
+            client.close()
+
+            return response
+
+        except Exception as error:
+
+            self.logger.error(
+                "Emotion audio error: "
+                + str(error)
+            )
+
+            return "SERVER_ERROR"
+
+
+    # ==========================================================
+    # YES / NO CONFIRMATION
+    # ==========================================================
+
+    def sendConfirmationAudio(
+        self,
+        laptop_ip,
+        question,
+        attempt,
+        audio_path
+    ):
+
+        try:
+
+            audio_size = os.path.getsize(
+                audio_path
+            )
+
+            client = socket.socket(
+                socket.AF_INET,
+                socket.SOCK_STREAM
+            )
+
+            client.settimeout(120)
+
+            client.connect(
+                (laptop_ip, 5005)
+            )
+
+            header = (
+                "CONFIRM_AUDIO|%s|%d|%d\n"
+                % (
+                    question,
+                    attempt,
+                    audio_size
+                )
+            )
+
+            client.sendall(header)
+
+            audio_file = open(
+                audio_path,
+                "rb"
+            )
+
+            while True:
+
+                data = audio_file.read(4096)
+
+                if not data:
+                    break
+
+                client.sendall(data)
+
+            audio_file.close()
+
+            response = client.recv(4096)
+
+            client.close()
+
+            return response
+
+        except Exception as error:
+
+            self.logger.error(
+                "Confirmation audio error: "
+                + str(error)
+            )
+
+            return "SERVER_ERROR"
+
+
+    # ==========================================================
+    # PRIMARY ANSWER CAMERA WINDOW
+    # ==========================================================
+
+    def sendAnswerRecordingEvent(
+        self, laptop_ip, event_name, question, attempt, status=None
+    ):
+
+        try:
+            client = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+            client.settimeout(0.5)
+            client.connect((laptop_ip, 5005))
+
+            if event_name == "ANSWER_RECORDING_START":
+                message = "ANSWER_RECORDING_START|%s|%d\n" % (question, attempt)
+            else:
+                message = "ANSWER_RECORDING_END|%s|%d|%s\n" % (
+                    question, attempt, status
+                )
+
+            client.sendall(message)
+            client.close()
+
+        except Exception as error:
+            self.logger.error(event_name + " error: " + str(error))
+
+
+    # ==========================================================
+    # LISTEN
+    # ==========================================================
+
+    def waitForSpeech(
+        self,
+        audio_path,
+        start_timeout,
+        end_silence,
+        voice_threshold,
+        laptop_ip=None,
+        question=None,
+        attempt=None,
+        camera_window=False
+    ):
+
+        try:
+            self.recorder.stopMicrophonesRecording()
+        except:
+            pass
+
+
+        if camera_window:
+            self.sendAnswerRecordingEvent(
+                laptop_ip,
+                "ANSWER_RECORDING_START",
+                question,
+                attempt
+            )
+
+        self.recorder.startMicrophonesRecording(
+            audio_path,
+            "wav",
+            16000,
+            [0, 0, 1, 0]
+        )
+
+
+        start_time = time.time()
+
+        speech_started = False
+        consecutive_voice = 0
+        max_energy_seen = 0.0
+
+
+        while (
+            not self.cancelled
+            and
+            (
+                time.time()
+                - start_time
+            ) < start_timeout
+        ):
+
+            energy = self.audio.getFrontMicEnergy()
+
+
+            if energy >= voice_threshold:
+                consecutive_voice += 1
+            else:
+                consecutive_voice = 0
+
+
+            if consecutive_voice >= 2:
+
+                speech_started = True
+
+                response_time = (
+                    time.time()
+                    - start_time
+                )
+
+                break
+
+
+            time.sleep(0.1)
+
+
+        if not speech_started:
+
+            try:
+                self.recorder.stopMicrophonesRecording()
+            except:
+                pass
+
+            if camera_window:
+                self.sendAnswerRecordingEvent(
+                    laptop_ip,
+                    "ANSWER_RECORDING_END",
+                    question,
+                    attempt,
+                    "NO_RESPONSE"
+                )
+
+            return False, 0.0
+
+
+        last_voice_time = time.time()
+
+
+        while not self.cancelled:
+
+            energy = self.audio.getFrontMicEnergy()
+
+
+            if energy >= voice_threshold:
+
+                last_voice_time = time.time()
+
+
+            if (
+                time.time()
+                - last_voice_time
+            ) >= end_silence:
+
+                break
+
+
+            time.sleep(0.1)
+
+
+        try:
+            self.recorder.stopMicrophonesRecording()
+        except:
+            pass
+
+        if camera_window:
+            self.sendAnswerRecordingEvent(
+                laptop_ip,
+                "ANSWER_RECORDING_END",
+                question,
+                attempt,
+                "ANSWERED"
+            )
+
+        return True, response_time
+
+
+    # ==========================================================
+    # Q1
+    # ==========================================================
+
+    def runQ1(self):
+
+        QUESTION_ID = "Q1"
+
+        START_TIMEOUT = 10.0
+        END_SILENCE = 5.0
+        LISTEN_DELAY = 0.8
+
+        MAX_ATTEMPTS = 3
+
+        VOICE_THRESHOLD = 700.0
+
+
+        no_response_attempt_2 = (
+            "I didn't hear you. How is the person feeling?"
+        )
+
+
+        no_response_attempt_3 = (
+            "What do you think?"
+        )
+
+
+        try:
+
+            self.tts = ALProxy(
+                "ALTextToSpeech",
+                "127.0.0.1",
+                9559
+            )
+
+            self.audio = ALProxy(
+                "ALAudioDevice",
+                "127.0.0.1",
+                9559
+            )
+
+            self.recorder = ALProxy(
+                "ALAudioRecorder",
+                "127.0.0.1",
+                9559
+            )
+
+            memory = ALProxy(
+                "ALMemory",
+                "127.0.0.1",
+                9559
+            )
+
+
+            # ==========================================
+            # GET LAPTOP IP AUTOMATICALLY
+            # ==========================================
+
+            LAPTOP_IP = memory.getData(
+                "motionMate/LaptopIP"
+            )
+
+
+            if not LAPTOP_IP:
+
+                self.logger.error(
+                    "Laptop IP is not available."
+                )
+
+                self.finishBox()
+                return
+
+
+            self.logger.info(
+                "Using laptop IP: "
+                + str(LAPTOP_IP)
+            )
+
+
+            memory.insertData(
+                "motionMate/PreviousQuestionNoResponse3",
+                False
+            )
+
+            memory.insertData(
+                "motionMate/SessionEnded",
+                False
+            )
+
+
+            self.audio.enableEnergyComputation()
+
+
+            # Question has finished. Face the child before opening the response turn.
+            try:
+                motion = ALProxy(
+                    "ALMotion",
+                    "127.0.0.1",
+                    9559
+                )
+                motion.setStiffnesses(
+                    "Head",
+                    1.0
+                )
+                motion.angleInterpolationWithSpeed(
+                    "HeadYaw",
+                    0.0,
+                    0.18
+                )
+            except Exception as error:
+                self.logger.error(
+                    "Head return error: " + str(error)
+                )
+
+
+            for attempt in range(
+                1,
+                MAX_ATTEMPTS + 1
+            ):
+
+                if self.cancelled:
+                    return
+
+
+                if attempt == 2:
+
+                    self.tts.say(
+                        no_response_attempt_2
+                    )
+
+
+                elif attempt == 3:
+
+                    self.tts.say(
+                        no_response_attempt_3
+                    )
+
+
+                time.sleep(
+                    LISTEN_DELAY
+                )
+
+
+                answer_path = (
+                    "/home/nao/"
+                    "motionMate_Q1_answer_%d.wav"
+                    % attempt
+                )
+
+
+
+                speech_started, response_time = (
+                    self.waitForSpeech(
+                        answer_path,
+                        START_TIMEOUT,
+                        END_SILENCE,
+                        VOICE_THRESHOLD,
+                        LAPTOP_IP,
+                        QUESTION_ID,
+                        attempt,
+                        True
+                    )
+                )
+
+
+
+                if self.cancelled:
+                    return
+
+
+                # ==================================================
+                # NO RESPONSE
+                # ==================================================
+
+                if not speech_started:
+
+                    self.sendNoResponse(
+                        LAPTOP_IP,
+                        QUESTION_ID,
+                        attempt
+                    )
+
+
+                    self.logger.info(
+                        "Q1 Attempt %d: NO RESPONSE"
+                        % attempt
+                    )
+
+
+                    if attempt == MAX_ATTEMPTS:
+
+                        memory.insertData(
+                            "motionMate/PreviousQuestionNoResponse3",
+                            True
+                        )
+
+
+                        self.tts.say(
+                            "That's okay. "
+                            "Let's try another picture."
+                        )
+
+
+                        self.finishBox()
+                        return
+
+
+                    continue
+
+
+                # ==================================================
+                # CHILD ANSWERED
+                # ==================================================
+
+
+                # Give the child a short two-second pause after finishing the answer.
+                time.sleep(2.0)
+
+
+                emotion_response = (
+                    self.sendEmotionAudio(
+                        LAPTOP_IP,
+                        QUESTION_ID,
+                        attempt,
+                        response_time,
+                        answer_path
+                    )
+                )
+
+
+                parts = (
+                    str(emotion_response)
+                    .strip()
+                    .split("|")
+                )
+
+
+                if (
+                    len(parts) < 2
+                    or
+                    parts[0] != "EMOTION"
+                ):
+
+                    self.logger.error(
+                        "Unexpected emotion response: "
+                        + str(emotion_response)
+                    )
+
+                    self.finishBox()
+                    return
+
+
+                detected_emotion = (
+                    parts[1].strip().upper()
+                )
+
+
+
+                memory.insertData(
+                    "motionMate/PreviousQuestionNoResponse3",
+                    False
+                )
+
+
+                self.smallNod()
+
+
+                # ==================================================
+                # REPEAT CHILD'S DETECTED EMOTION
+                # ==========================================================
+
+
+                if detected_emotion == "UNCLEAR":
+                    self.tts.say("Okay.")
+                    self.finishBox()
+                    return
+
+
+                # ==================================================
+                # REPEAT CHILD'S DETECTED EMOTION
+                # ==========================================================
+
+                if detected_emotion == "HAPPY":
+
+                    confirmation_question = (
+                        "Do you think the person is happy?"
+                    )
+
+
+                elif detected_emotion == "SAD":
+
+                    confirmation_question = (
+                        "Do you think the person is sad?"
+                    )
+
+
+                elif detected_emotion == "ANGRY":
+
+                    confirmation_question = (
+                        "Do you think the person is angry?"
+                    )
+
+
+                elif detected_emotion == "NEUTRAL":
+
+                    confirmation_question = (
+                        "Do you think the person looks neutral?"
+                    )
+
+                else:
+                    self.logger.error(
+                        "Unexpected emotion label: " + str(detected_emotion)
+                    )
+                    self.tts.say("Okay.")
+                    self.finishBox()
+                    return
+
+
+
+                self.tts.say(
+                    confirmation_question
+                )
+
+
+                # ==================================================
+                # YES / NO
+                # ==========================================================
+
+                time.sleep(
+                    LISTEN_DELAY
+                )
+
+
+                confirmation_path = (
+                    "/home/nao/"
+                    "motionMate_Q1_confirmation.wav"
+                )
+
+
+                confirmation_started, dummy_time = (
+                    self.waitForSpeech(
+                        confirmation_path,
+                        START_TIMEOUT,
+                        END_SILENCE,
+                        VOICE_THRESHOLD
+                    )
+                )
+
+
+                if self.cancelled:
+                    return
+
+
+                if confirmation_started:
+
+                    confirmation_response = (
+                        self.sendConfirmationAudio(
+                            LAPTOP_IP,
+                            QUESTION_ID,
+                            attempt,
+                            confirmation_path
+                        )
+                    )
+
+
+                    self.logger.info(
+                        "Confirmation response: "
+                        + str(
+                            confirmation_response
+                        )
+                    )
+
+
+                else:
+
+                    self.logger.info(
+                        "Q1 confirmation: NO RESPONSE"
+                    )
+
+
+                self.smallNod()
+
+
+                self.tts.say(
+                    "Okay."
+                )
+
+
+                self.finishBox()
+                return
+
+
+            self.finishBox()
+
+
+        except Exception as error:
+
+            self.logger.error(
+                "Q1 interaction error: "
+                + str(error)
+            )
+
+            self.finishBox()
+
+
+    def onInput_onStart(self):
+
+        self.cancelled = False
+        self.finished = False
+
+
+        worker = threading.Thread(
+            target=self.runQ1
+        )
+
+        worker.daemon = True
+        worker.start()
+
+
+    def onInput_onStop(self):
+
+        self.cancelled = True
+
+        self.cleanup()
+
+
+        try:
+
+            if self.tts is not None:
+                self.tts.stopAll()
+
+        except:
+            pass
+
+
+        self.finishBox()]]>
+                </content>
+              </script>
+              <Input name="onLoad" type="1" type_size="1" nature="0" inner="1" tooltip="Signal sent when diagram is loaded." id="1" />
+              <Input name="onStart" type="1" type_size="1" nature="2" inner="0" tooltip="Box behavior starts when a signal is received on this input." id="2" />
+              <Input name="onStop" type="1" type_size="1" nature="3" inner="0" tooltip="Box behavior stops when a signal is received on this input." id="3" />
+              <Output name="onStopped" type="1" type_size="1" nature="1" inner="0" tooltip="Signal sent when box behavior is finished." id="4" />
+            </Box>
+            <Box name="Python Script (4)" id="12" localization="8" tooltip="This box contains a basic python script and can be used to create any python script box you would like.&#x0A;&#x0A;To edit its script, double-click on it." x="172" y="830">
+              <bitmap>media/images/box/box-python-script.png</bitmap>
+              <script language="4">
+                <content>
+                  <![CDATA[import socket
+import time
+import threading
+import os
+
+from naoqi import ALProxy
+
+
+class MyClass(GeneratedClass):
+
+    def __init__(self):
+        GeneratedClass.__init__(self)
+
+        self.cancelled = False
+        self.finished = False
+
+        self.tts = None
+        self.audio = None
+        self.recorder = None
+
+
+    def onLoad(self):
+
+        self.cancelled = False
+        self.finished = False
+
+
+    def onUnload(self):
+
+        self.cancelled = True
+        self.cleanup()
+
+
+    def cleanup(self):
+
+        try:
+            if self.recorder is not None:
+                self.recorder.stopMicrophonesRecording()
+        except:
+            pass
+
+        try:
+            if self.audio is not None:
+                self.audio.disableEnergyComputation()
+        except:
+            pass
+
+
+    # ==========================================================
+    # NORMAL FINISH -> CONTINUE TO NEXT BOX
+    # ==========================================================
+
+    def finishBox(self):
+
+        if self.finished:
+            return
+
+        self.finished = True
+        self.cleanup()
+
+        # Fires the output and continues to the next box
+        self.onStopped()
+
+
+    # ==========================================================
+    # SESSION END -> DO NOT CONTINUE TO NEXT BOX
+    # ==========================================================
+
+    def stopSessionBox(self):
+
+        if self.finished:
+            return
+
+        self.finished = True
+        self.cancelled = True
+
+        self.cleanup()
+
+        self.logger.info(
+            "Session ended. No output sent to next box."
+        )
+
+        # IMPORTANT:
+        # Do NOT call self.onStopped()
+        # so SHOW_Q3 will NOT start.
+
+
+    # ==========================================================
+    # SMALL NOD
+    # ==========================================================
+
+    def smallNod(self):
+
+        try:
+
+            motion = ALProxy(
+                "ALMotion",
+                "127.0.0.1",
+                9559
+            )
+
+            motion.setStiffnesses(
+                "Head",
+                1.0
+            )
+
+            motion.angleInterpolationWithSpeed(
+                "HeadPitch",
+                0.20,
+                0.15
+            )
+
+            motion.angleInterpolationWithSpeed(
+                "HeadPitch",
+                0.0,
+                0.15
+            )
+
+        except Exception as error:
+
+            self.logger.error(
+                "Nod error: "
+                + str(error)
+            )
+
+
+    # ==========================================================
+    # GOODBYE WAVE
+    # ==========================================================
+
+    def goodbyeWave(self):
+
+        try:
+
+            motion = ALProxy(
+                "ALMotion",
+                "127.0.0.1",
+                9559
+            )
+
+            motion.setStiffnesses(
+                "RArm",
+                1.0
+            )
+
+            names = [
+                "RShoulderPitch",
+                "RShoulderRoll",
+                "RElbowYaw",
+                "RElbowRoll"
+            ]
+
+            wave_pose = [
+                0.3,
+                -0.3,
+                1.2,
+                0.8
+            ]
+
+            motion.angleInterpolationWithSpeed(
+                names,
+                wave_pose,
+                0.2
+            )
+
+            for i in range(2):
+
+                motion.angleInterpolationWithSpeed(
+                    "RElbowYaw",
+                    0.6,
+                    0.25
+                )
+
+                motion.angleInterpolationWithSpeed(
+                    "RElbowYaw",
+                    1.3,
+                    0.25
+                )
+
+
+            rest_pose = [
+                1.4,
+                -0.15,
+                1.2,
+                0.4
+            ]
+
+            motion.angleInterpolationWithSpeed(
+                names,
+                rest_pose,
+                0.15
+            )
+
+        except Exception as error:
+
+            self.logger.error(
+                "Goodbye wave error: "
+                + str(error)
+            )
+
+
+    # ==========================================================
+    # NO RESPONSE
+    # ==========================================================
+
+    def sendNoResponse(
+        self,
+        laptop_ip,
+        question,
+        attempt
+    ):
+
+        try:
+
+            client = socket.socket(
+                socket.AF_INET,
+                socket.SOCK_STREAM
+            )
+
+            client.settimeout(10)
+
+            client.connect(
+                (laptop_ip, 5005)
+            )
+
+            message = (
+                "NO_RESPONSE|%s|%d\n"
+                % (
+                    question,
+                    attempt
+                )
+            )
+
+            client.sendall(message)
+
+            client.recv(1024)
+
+            client.close()
+
+        except Exception as error:
+
+            self.logger.error(
+                "NO_RESPONSE error: "
+                + str(error)
+            )
+
+
+    # ==========================================================
+    # SESSION END
+    # ==========================================================
+
+    def sendSessionEnd(
+        self,
+        laptop_ip,
+        reason
+    ):
+
+        try:
+
+            client = socket.socket(
+                socket.AF_INET,
+                socket.SOCK_STREAM
+            )
+
+            client.settimeout(10)
+
+            client.connect(
+                (laptop_ip, 5005)
+            )
+
+            message = (
+                "SESSION_END|%s\n"
+                % reason
+            )
+
+            client.sendall(message)
+
+            client.recv(1024)
+
+            client.close()
+
+        except Exception as error:
+
+            self.logger.error(
+                "SESSION_END error: "
+                + str(error)
+            )
+
+
+    # ==========================================================
+    # CHILD EMOTION ANSWER
+    # ==========================================================
+
+    def sendEmotionAudio(
+        self,
+        laptop_ip,
+        question,
+        attempt,
+        response_time,
+        audio_path
+    ):
+
+        try:
+
+            audio_size = os.path.getsize(
+                audio_path
+            )
+
+            client = socket.socket(
+                socket.AF_INET,
+                socket.SOCK_STREAM
+            )
+
+            client.settimeout(120)
+
+            client.connect(
+                (laptop_ip, 5005)
+            )
+
+            header = (
+                "EMOTION_AUDIO|%s|%d|%.2f|%d\n"
+                % (
+                    question,
+                    attempt,
+                    response_time,
+                    audio_size
+                )
+            )
+
+            client.sendall(header)
+
+            audio_file = open(
+                audio_path,
+                "rb"
+            )
+
+            while True:
+
+                data = audio_file.read(4096)
+
+                if not data:
+                    break
+
+                client.sendall(data)
+
+            audio_file.close()
+
+            response = client.recv(4096)
+
+            client.close()
+
+            return response
+
+        except Exception as error:
+
+            self.logger.error(
+                "Emotion audio error: "
+                + str(error)
+            )
+
+            return "SERVER_ERROR"
+
+
+    # ==========================================================
+    # YES / NO CONFIRMATION
+    # ==========================================================
+
+    def sendConfirmationAudio(
+        self,
+        laptop_ip,
+        question,
+        attempt,
+        audio_path
+    ):
+
+        try:
+
+            audio_size = os.path.getsize(
+                audio_path
+            )
+
+            client = socket.socket(
+                socket.AF_INET,
+                socket.SOCK_STREAM
+            )
+
+            client.settimeout(120)
+
+            client.connect(
+                (laptop_ip, 5005)
+            )
+
+            header = (
+                "CONFIRM_AUDIO|%s|%d|%d\n"
+                % (
+                    question,
+                    attempt,
+                    audio_size
+                )
+            )
+
+            client.sendall(header)
+
+            audio_file = open(
+                audio_path,
+                "rb"
+            )
+
+            while True:
+
+                data = audio_file.read(4096)
+
+                if not data:
+                    break
+
+                client.sendall(data)
+
+            audio_file.close()
+
+            response = client.recv(4096)
+
+            client.close()
+
+            return response
+
+        except Exception as error:
+
+            self.logger.error(
+                "Confirmation audio error: "
+                + str(error)
+            )
+
+            return "SERVER_ERROR"
+
+
+    # ==========================================================
+    # PRIMARY ANSWER CAMERA WINDOW
+    # ==========================================================
+
+    def sendAnswerRecordingEvent(
+        self, laptop_ip, event_name, question, attempt, status=None
+    ):
+
+        try:
+            client = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+            client.settimeout(0.5)
+            client.connect((laptop_ip, 5005))
+
+            if event_name == "ANSWER_RECORDING_START":
+                message = "ANSWER_RECORDING_START|%s|%d\n" % (question, attempt)
+            else:
+                message = "ANSWER_RECORDING_END|%s|%d|%s\n" % (
+                    question, attempt, status
+                )
+
+            client.sendall(message)
+            client.close()
+
+        except Exception as error:
+            self.logger.error(event_name + " error: " + str(error))
+
+
+    # ==========================================================
+    # LISTEN
+    # ==========================================================
+
+    def waitForSpeech(
+        self,
+        audio_path,
+        start_timeout,
+        end_silence,
+        voice_threshold,
+        laptop_ip=None,
+        question=None,
+        attempt=None,
+        camera_window=False
+    ):
+
+        try:
+            self.recorder.stopMicrophonesRecording()
+        except:
+            pass
+
+
+        if camera_window:
+            self.sendAnswerRecordingEvent(
+                laptop_ip,
+                "ANSWER_RECORDING_START",
+                question,
+                attempt
+            )
+
+        self.recorder.startMicrophonesRecording(
+            audio_path,
+            "wav",
+            16000,
+            [0, 0, 1, 0]
+        )
+
+
+        start_time = time.time()
+
+        speech_started = False
+        consecutive_voice = 0
+        max_energy_seen = 0.0
+
+
+        while (
+            not self.cancelled
+            and
+            (
+                time.time()
+                - start_time
+            ) < start_timeout
+        ):
+
+            energy = self.audio.getFrontMicEnergy()
+
+
+            if energy >= voice_threshold:
+                consecutive_voice += 1
+            else:
+                consecutive_voice = 0
+
+
+            if consecutive_voice >= 2:
+
+                speech_started = True
+
+                response_time = (
+                    time.time()
+                    - start_time
+                )
+
+                break
+
+
+            time.sleep(0.1)
+
+
+        if not speech_started:
+
+            try:
+                self.recorder.stopMicrophonesRecording()
+            except:
+                pass
+
+            if camera_window:
+                self.sendAnswerRecordingEvent(
+                    laptop_ip,
+                    "ANSWER_RECORDING_END",
+                    question,
+                    attempt,
+                    "NO_RESPONSE"
+                )
+
+            return False, 0.0
+
+
+        last_voice_time = time.time()
+
+
+        while not self.cancelled:
+
+            energy = self.audio.getFrontMicEnergy()
+
+
+            if energy >= voice_threshold:
+
+                last_voice_time = time.time()
+
+
+            if (
+                time.time()
+                - last_voice_time
+            ) >= end_silence:
+
+                break
+
+
+            time.sleep(0.1)
+
+
+        try:
+            self.recorder.stopMicrophonesRecording()
+        except:
+            pass
+
+        if camera_window:
+            self.sendAnswerRecordingEvent(
+                laptop_ip,
+                "ANSWER_RECORDING_END",
+                question,
+                attempt,
+                "ANSWERED"
+            )
+
+        return True, response_time
+
+
+    # ==========================================================
+    # Q2
+    # ==========================================================
+
+    def runQ2(self):
+
+        QUESTION_ID = "Q2"
+
+        START_TIMEOUT = 10.0
+        END_SILENCE = 5.0
+        LISTEN_DELAY = 0.8
+        MAX_ATTEMPTS = 3
+        VOICE_THRESHOLD = 700.0
+
+
+        no_response_attempt_2 = (
+            "I didn't hear you. How is the person feeling?"
+        )
+
+
+        no_response_attempt_3 = (
+            "What do you think?"
+        )
+
+
+        try:
+
+            self.tts = ALProxy(
+                "ALTextToSpeech",
+                "127.0.0.1",
+                9559
+            )
+
+            self.audio = ALProxy(
+                "ALAudioDevice",
+                "127.0.0.1",
+                9559
+            )
+
+            self.recorder = ALProxy(
+                "ALAudioRecorder",
+                "127.0.0.1",
+                9559
+            )
+
+            memory = ALProxy(
+                "ALMemory",
+                "127.0.0.1",
+                9559
+            )
+
+
+            # ==========================================
+            # GET LAPTOP IP
+            # ==========================================
+
+            LAPTOP_IP = memory.getData(
+                "motionMate/LaptopIP"
+            )
+
+
+            if not LAPTOP_IP:
+
+                self.logger.error(
+                    "Laptop IP is not available."
+                )
+
+                self.finishBox()
+                return
+
+
+            try:
+
+                previous_no_response_3 = (
+                    memory.getData(
+                        "motionMate/PreviousQuestionNoResponse3"
+                    )
+                )
+
+            except:
+
+                previous_no_response_3 = False
+
+
+            self.audio.enableEnergyComputation()
+
+
+            # Question has finished. Face the child before opening the response turn.
+            try:
+                motion = ALProxy(
+                    "ALMotion",
+                    "127.0.0.1",
+                    9559
+                )
+                motion.setStiffnesses(
+                    "Head",
+                    1.0
+                )
+                motion.angleInterpolationWithSpeed(
+                    "HeadYaw",
+                    0.0,
+                    0.18
+                )
+            except Exception as error:
+                self.logger.error(
+                    "Head return error: " + str(error)
+                )
+
+
+            for attempt in range(
+                1,
+                MAX_ATTEMPTS + 1
+            ):
+
+                if self.cancelled:
+                    return
+
+
+                if attempt == 2:
+
+                    self.tts.say(
+                        no_response_attempt_2
+                    )
+
+
+                elif attempt == 3:
+
+                    self.tts.say(
+                        no_response_attempt_3
+                    )
+
+
+                time.sleep(
+                    LISTEN_DELAY
+                )
+
+
+                answer_path = (
+                    "/home/nao/"
+                    "motionMate_Q2_answer_%d.wav"
+                    % attempt
+                )
+
+
+
+                speech_started, response_time = (
+                    self.waitForSpeech(
+                        answer_path,
+                        START_TIMEOUT,
+                        END_SILENCE,
+                        VOICE_THRESHOLD,
+                        LAPTOP_IP,
+                        QUESTION_ID,
+                        attempt,
+                        True
+                    )
+                )
+
+
+
+                if self.cancelled:
+                    return
+
+
+                # ==================================================
+                # NO RESPONSE
+                # ==================================================
+
+                if not speech_started:
+
+                    self.sendNoResponse(
+                        LAPTOP_IP,
+                        QUESTION_ID,
+                        attempt
+                    )
+
+
+                    # Q1 = NO RESPONSE x3
+                    # Q2 = NO RESPONSE on first attempt
+                    # END SESSION
+
+                    if (
+                        previous_no_response_3
+                        and
+                        attempt == 1
+                    ):
+
+                        memory.insertData(
+                            "motionMate/SessionEnded",
+                            True
+                        )
+
+
+                        self.sendSessionEnd(
+                            LAPTOP_IP,
+                            "CONTINUED_NO_RESPONSE"
+                        )
+
+
+                        self.tts.say(
+                            "That's okay. "
+                            "Thank you for trying. "
+                            "You did a good job today. "
+                            "Thank you for spending time with me."
+                        )
+
+
+                        self.goodbyeWave()
+
+
+                        self.tts.say(
+                            "See you next time!"
+                        )
+
+
+                        # IMPORTANT:
+                        # STOP HERE WITHOUT STARTING SHOW_Q3
+                        self.stopSessionBox()
+
+                        return
+
+
+                    if attempt == MAX_ATTEMPTS:
+
+                        memory.insertData(
+                            "motionMate/PreviousQuestionNoResponse3",
+                            True
+                        )
+
+
+                        self.tts.say(
+                            "That's okay. "
+                            "Let's try another picture."
+                        )
+
+
+                        self.finishBox()
+                        return
+
+
+                    continue
+
+
+                # ==================================================
+                # CHILD ANSWERED
+                # ==================================================
+
+
+                # Give the child a short two-second pause after finishing the answer.
+                time.sleep(2.0)
+
+
+                emotion_response = (
+                    self.sendEmotionAudio(
+                        LAPTOP_IP,
+                        QUESTION_ID,
+                        attempt,
+                        response_time,
+                        answer_path
+                    )
+                )
+
+
+                parts = (
+                    str(emotion_response)
+                    .strip()
+                    .split("|")
+                )
+
+
+                if (
+                    len(parts) < 2
+                    or
+                    parts[0] != "EMOTION"
+                ):
+
+                    self.logger.error(
+                        "Unexpected emotion response: "
+                        + str(emotion_response)
+                    )
+
+                    self.finishBox()
+                    return
+
+
+                detected_emotion = (
+                    parts[1].strip().upper()
+                )
+
+
+
+                memory.insertData(
+                    "motionMate/PreviousQuestionNoResponse3",
+                    False
+                )
+
+
+                self.smallNod()
+
+
+
+                if detected_emotion == "UNCLEAR":
+                    self.tts.say("Okay.")
+                    self.finishBox()
+                    return
+
+
+                if detected_emotion == "HAPPY":
+
+                    confirmation_question = (
+                        "Do you think the person is happy?"
+                    )
+
+
+                elif detected_emotion == "SAD":
+
+                    confirmation_question = (
+                        "Do you think the person is sad?"
+                    )
+
+
+                elif detected_emotion == "ANGRY":
+
+                    confirmation_question = (
+                        "Do you think the person is angry?"
+                    )
+
+
+                elif detected_emotion == "NEUTRAL":
+
+                    confirmation_question = (
+                        "Do you think the person looks neutral?"
+                    )
+
+                else:
+                    self.logger.error(
+                        "Unexpected emotion label: " + str(detected_emotion)
+                    )
+                    self.tts.say("Okay.")
+                    self.finishBox()
+                    return
+
+
+
+                self.tts.say(
+                    confirmation_question
+                )
+
+
+                time.sleep(
+                    LISTEN_DELAY
+                )
+
+
+                confirmation_path = (
+                    "/home/nao/"
+                    "motionMate_Q2_confirmation.wav"
+                )
+
+
+                confirmation_started, dummy_time = (
+                    self.waitForSpeech(
+                        confirmation_path,
+                        START_TIMEOUT,
+                        END_SILENCE,
+                        VOICE_THRESHOLD
+                    )
+                )
+
+
+                if self.cancelled:
+                    return
+
+
+                if confirmation_started:
+
+                    confirmation_response = (
+                        self.sendConfirmationAudio(
+                            LAPTOP_IP,
+                            QUESTION_ID,
+                            attempt,
+                            confirmation_path
+                        )
+                    )
+
+
+                    self.logger.info(
+                        "Confirmation response: "
+                        + str(
+                            confirmation_response
+                        )
+                    )
+
+
+                else:
+
+                    self.logger.info(
+                        "Q2 confirmation: NO RESPONSE"
+                    )
+
+
+                self.smallNod()
+
+
+                self.tts.say(
+                    "Okay."
+                )
+
+
+                # NORMAL CASE:
+                # Continue to SHOW_Q3
+                self.finishBox()
+                return
+
+
+            self.finishBox()
+
+
+        except Exception as error:
+
+            self.logger.error(
+                "Q2 interaction error: "
+                + str(error)
+            )
+
+            self.finishBox()
+
+
+    def onInput_onStart(self):
+
+        self.cancelled = False
+        self.finished = False
+
+
+        worker = threading.Thread(
+            target=self.runQ2
+        )
+
+        worker.daemon = True
+        worker.start()
+
+
+    def onInput_onStop(self):
+
+        self.cancelled = True
+
+        self.cleanup()
+
+
+        try:
+
+            if self.tts is not None:
+                self.tts.stopAll()
+
+        except:
+            pass
+
+
+        self.finishBox()]]>
+                </content>
+              </script>
+              <Input name="onLoad" type="1" type_size="1" nature="0" inner="1" tooltip="Signal sent when diagram is loaded." id="1" />
+              <Input name="onStart" type="1" type_size="1" nature="2" inner="0" tooltip="Box behavior starts when a signal is received on this input." id="2" />
+              <Input name="onStop" type="1" type_size="1" nature="3" inner="0" tooltip="Box behavior stops when a signal is received on this input." id="3" />
+              <Output name="onStopped" type="1" type_size="1" nature="1" inner="0" tooltip="Signal sent when box behavior is finished." id="4" />
+            </Box>
+            <Box name="Say" id="3" localization="8" tooltip="Say some text. The text can be localized." x="172" y="724">
+              <bitmap>media/images/box/interaction/say.png</bitmap>
+              <script language="4">
+                <content>
+                  <![CDATA[import time
+
+class MyClass(GeneratedClass):
+    def __init__(self):
+        GeneratedClass.__init__(self, False)
+
+    def onLoad(self):
+        self.tts = self.session().service('ALTextToSpeech')
+        self.ttsStop = self.session().service('ALTextToSpeech') #Create another service as wait is blocking if audioout is remote
+        self.bIsRunning = False
+        self.ids = []
+
+    def onUnload(self):
+        for id in self.ids:
+            try:
+                self.ttsStop.stop(id)
+            except:
+                pass
+        while( self.bIsRunning ):
+            time.sleep( 0.2 )
+
+    def onInput_onStart(self):
+        self.bIsRunning = True
+        try:
+            sentence = "\RSPD="+ str( self.getParameter("Speed (%)") ) + "\ "
+            sentence += "\VCT="+ str( self.getParameter("Voice shaping (%)") ) + "\ "
+            sentence += self.getParameter("Text")
+            sentence +=  "\RST\ "
+            id = self.tts.pCall("say",str(sentence))
+            self.ids.append(id)
+            self.tts.wait(id)
+        finally:
+            try:
+                self.ids.remove(id)
+            except:
+                pass
+            if( self.ids == [] ):
+                self.onStopped() # activate output of the box
+                self.bIsRunning = False
+
+    def onInput_onStop(self):
+        self.onUnload()]]>
+                </content>
+              </script>
+              <Input name="onLoad" type="1" type_size="1" nature="0" inner="1" tooltip="Signal sent when Diagram is loaded." id="1" />
+              <Input name="onStart" type="1" type_size="1" nature="2" inner="0" tooltip="Box behavior starts when a signal is received on this Input." id="2" />
+              <Input name="onStop" type="1" type_size="1" nature="3" inner="0" tooltip="Box behavior stops when a signal is received on this Input." id="3" />
+              <Output name="onStopped" type="1" type_size="1" nature="1" inner="0" tooltip="Signal sent when Box behavior is finished." id="4" />
+              <Parameter name="Voice shaping (%)" inherits_from_parent="1" content_type="1" value="100" default_value="100" min="50" max="150" tooltip='Used to modify at runtime the voice feature (tone, speed). In a slighty&#x0A;different way than pitch and speed, it gives a kind of &quot;gender or age&#x0A;modification&quot; effect.&#x0A;&#x0A;For instance, a quite good male derivation of female voice can be&#x0A;obtained setting this parameter to 78%.&#x0A;&#x0A;Note: For a better effect, you can compensate this parameter with the&#x0A;speed parameter. For example, if you want to decrease by 20% the voice&#x0A;shaping, you will have to increase by 20% the speed to keep a constant&#x0A;average speed.' id="5" />
+              <Parameter name="Speed (%)" inherits_from_parent="1" content_type="1" value="100" default_value="100" min="50" max="200" tooltip="Changes the speed of the voice.&#x0A;&#x0A;Note: For a better effect, you can compensate this parameter with the voice&#x0A;shaping parameter. For example, if you want to increase by 20% the speed, you&#x0A;will have to decrease by 20% the voice shaping to keep a constant average&#x0A;speed." id="6" />
+              <Parameter name="Text" inherits_from_parent="0" content_type="5" value="Let&apos;s look at this picture. How do you think this person is feeling?" default_value="" tooltip="The text you want to say. Don&apos;t forget to translate it!" id="7" />
+              <Resource name="Speech" type="Lock" timeout="0" />
+            </Box>
+            <Box name="Python Script" id="13" localization="8" tooltip="" x="177" y="1318">
+              <bitmap>media/images/box/box-python-script.png</bitmap>
+              <script language="4">
+                <content>
+                  <![CDATA[class MyClass(GeneratedClass):
+
+    def __init__(self):
+        GeneratedClass.__init__(self)
+
+    def onLoad(self):
+        pass
+
+    def onUnload(self):
+        pass
+
+    def onInput_onStart(self):
+
+        import socket
+        import time
+        from naoqi import ALProxy
+
+        PORT = 5007
+
+        try:
+
+            # ==========================================
+            # GET LAPTOP IP FROM MEMORY
+            # ==========================================
+
+            memory = ALProxy(
+                "ALMemory",
+                "127.0.0.1",
+                9559
+            )
+
+            SERVER_IP = memory.getData(
+                "motionMate/LaptopIP"
+            )
+
+            if not SERVER_IP:
+
+                self.logger.error(
+                    "Laptop IP is not available."
+                )
+
+                self.onStopped()
+                return
+
+
+            self.logger.info(
+                "Using laptop IP: "
+                + str(SERVER_IP)
+            )
+
+
+            # ==========================================
+            # SHOW Q4 IMAGE
+            # ==========================================
+
+            client = socket.socket(
+                socket.AF_INET,
+                socket.SOCK_STREAM
+            )
+
+            client.settimeout(10)
+
+            client.connect(
+                (SERVER_IP, PORT)
+            )
+
+            client.sendall(
+                "SHOW_Q4\n"
+            )
+
+            response = client.recv(1024)
+
+            self.logger.info(
+                "SHOW_Q4 response: "
+                + str(response)
+            )
+
+            client.close()
+
+
+            # ==========================================
+            # LOOK AT SCREEN ON THE LEFT
+            # ==========================================
+
+            motion = ALProxy(
+                "ALMotion",
+                "127.0.0.1",
+                9559
+            )
+
+            motion.setStiffnesses(
+                "Head",
+                1.0
+            )
+
+            # Look farther left toward the screen and keep looking there while the question is spoken
+            motion.angleInterpolationWithSpeed(
+                "HeadYaw",
+                0.85,
+                0.15
+            )
+
+            time.sleep(0.3)
+
+
+        except Exception as error:
+
+            self.logger.error(
+                "SHOW_Q4 error: "
+                + str(error)
+            )
+
+
+        self.onStopped()
+
+
+    def onInput_onStop(self):
+
+        self.onStopped()]]>
+                </content>
+              </script>
+              <Input name="onLoad" type="1" type_size="1" nature="0" inner="1" tooltip="Signal sent when diagram is loaded." id="1" />
+              <Input name="onStart" type="1" type_size="1" nature="2" inner="0" tooltip="Box behavior starts when a signal is received on this input." id="2" />
+              <Input name="onStop" type="1" type_size="1" nature="3" inner="0" tooltip="Box behavior stops when a signal is received on this input." id="3" />
+              <Output name="onStopped" type="1" type_size="1" nature="1" inner="0" tooltip="Signal sent when box behavior is finished." id="4" />
+            </Box>
+            <Box name="Python Script" id="14" localization="8" tooltip="" x="157" y="55">
+              <bitmap>media/images/box/box-python-script.png</bitmap>
+              <script language="4">
+                <content>
+                  <![CDATA[import socket
+import time
+
+from naoqi import ALProxy
+
+
+class MyClass(GeneratedClass):
+
+    def __init__(self):
+        GeneratedClass.__init__(self)
+
+
+    def onLoad(self):
+        pass
+
+
+    def onUnload(self):
+        pass
+
+
+    # ==========================================================
+    # DISCOVER LAPTOP IP
+    # ==========================================================
+
+    def discoverLaptop(self):
+
+        DISCOVERY_PORT = 5008
+
+        try:
+
+            client = socket.socket(
+                socket.AF_INET,
+                socket.SOCK_DGRAM
+            )
+
+            client.setsockopt(
+                socket.SOL_SOCKET,
+                socket.SO_BROADCAST,
+                1
+            )
+
+            client.settimeout(3.0)
+
+
+            for attempt in range(3):
+
+                try:
+
+                    client.sendto(
+                        "MOTIONMATE_DISCOVER",
+                        ("255.255.255.255", DISCOVERY_PORT)
+                    )
+
+
+                    response, address = client.recvfrom(
+                        1024
+                    )
+
+
+                    response = response.strip()
+
+
+                    if response == "MOTIONMATE_HERE":
+
+                        laptop_ip = address[0]
+
+                        client.close()
+
+                        self.logger.info(
+                            "motionMate laptop found: "
+                            + laptop_ip
+                        )
+
+                        return laptop_ip
+
+
+                except socket.timeout:
+
+                    self.logger.info(
+                        "Discovery attempt timed out."
+                    )
+
+
+            client.close()
+
+        except Exception as error:
+
+            self.logger.error(
+                "Discovery error: "
+                + str(error)
+            )
+
+
+        return None
+
+
+    # ==========================================================
+    # GREETING
+    # ==========================================================
+
+    def onInput_onStart(self):
+
+        try:
+
+            memory = ALProxy(
+                "ALMemory",
+                "127.0.0.1",
+                9559
+            )
+
+            tts = ALProxy(
+                "ALTextToSpeech",
+                "127.0.0.1",
+                9559
+            )
+
+            motion = ALProxy(
+                "ALMotion",
+                "127.0.0.1",
+                9559
+            )
+
+
+            # ==========================================
+            # FIND LAPTOP AUTOMATICALLY
+            # ==========================================
+
+            laptop_ip = self.discoverLaptop()
+
+
+            if laptop_ip is None:
+
+                self.logger.error(
+                    "motionMate laptop was not found."
+                )
+
+                memory.insertData(
+                    "motionMate/LaptopIP",
+                    ""
+                )
+
+                tts.say(
+                    "There is a connection problem. "
+                    "Please check the laptop."
+                )
+
+                self.onStopped()
+                return
+
+
+            # Save IP once for the whole session
+            memory.insertData(
+                "motionMate/LaptopIP",
+                laptop_ip
+            )
+
+
+            self.logger.info(
+                "Laptop IP saved: "
+                + laptop_ip
+            )
+
+
+            # ==========================================
+            # GREETING
+            # ==========================================
+
+            motion.setStiffnesses(
+                "RArm",
+                1.0
+            )
+
+
+            tts.say(
+                "Hello! I'm happy to see you today."
+            )
+
+
+            # ==========================================
+            # RAISE RIGHT ARM
+            # ==========================================
+
+            names = [
+                "RShoulderPitch",
+                "RShoulderRoll",
+                "RElbowYaw",
+                "RElbowRoll"
+            ]
+
+
+            wave_pose = [
+                0.3,
+                -0.3,
+                1.2,
+                0.8
+            ]
+
+
+            motion.angleInterpolationWithSpeed(
+                names,
+                wave_pose,
+                0.2
+            )
+
+
+            # ==========================================
+            # WAVE
+            # ==========================================
+
+            for i in range(2):
+
+                motion.angleInterpolationWithSpeed(
+                    "RElbowYaw",
+                    0.6,
+                    0.25
+                )
+
+                motion.angleInterpolationWithSpeed(
+                    "RElbowYaw",
+                    1.3,
+                    0.25
+                )
+
+
+            # ==========================================
+            # LOWER ARM
+            # ==========================================
+
+            rest_pose = [
+                1.4,
+                -0.15,
+                1.2,
+                0.4
+            ]
+
+
+            motion.angleInterpolationWithSpeed(
+                names,
+                rest_pose,
+                0.15
+            )
+
+
+            time.sleep(0.3)
+
+
+            # ==========================================
+            # CONTINUE GREETING
+            # ==========================================
+
+            tts.say(
+                "We are going to look at some pictures together. "
+                "I will ask you how the person in each picture is feeling. "
+                "Take your time and do your best. "
+                "Are you ready?"
+            )
+
+
+        except Exception as error:
+
+            self.logger.error(
+                "Greeting error: "
+                + str(error)
+            )
+
+
+        self.onStopped()
+
+
+    def onInput_onStop(self):
+
+        self.onStopped()]]>
+                </content>
+              </script>
+              <Input name="onLoad" type="1" type_size="1" nature="0" inner="1" tooltip="Signal sent when diagram is loaded." id="1" />
+              <Input name="onStart" type="1" type_size="1" nature="2" inner="0" tooltip="Box behavior starts when a signal is received on this input." id="2" />
+              <Input name="onStop" type="1" type_size="1" nature="3" inner="0" tooltip="Box behavior stops when a signal is received on this input." id="3" />
+              <Output name="onStopped" type="1" type_size="1" nature="1" inner="0" tooltip="Signal sent when box behavior is finished." id="4" />
+            </Box>
+            <Link inputowner="4" indexofinput="2" outputowner="7" indexofoutput="4" />
+            <Link inputowner="9" indexofinput="2" outputowner="5" indexofoutput="4" />
+            <Link inputowner="11" indexofinput="2" outputowner="1" indexofoutput="4" />
+            <Link inputowner="8" indexofinput="2" outputowner="4" indexofoutput="4" />
+            <Link inputowner="2" indexofinput="2" outputowner="11" indexofoutput="4" />
+            <Link inputowner="1" indexofinput="2" outputowner="10" indexofoutput="4" />
+            <Link inputowner="12" indexofinput="2" outputowner="3" indexofoutput="4" />
+            <Link inputowner="3" indexofinput="2" outputowner="2" indexofoutput="4" />
+            <Link inputowner="7" indexofinput="2" outputowner="12" indexofoutput="4" />
+            <Link inputowner="0" indexofinput="4" outputowner="9" indexofoutput="4" />
+            <Link inputowner="13" indexofinput="2" outputowner="8" indexofoutput="4" />
+            <Link inputowner="5" indexofinput="2" outputowner="13" indexofoutput="4" />
+            <Link inputowner="14" indexofinput="2" outputowner="0" indexofoutput="2" />
+            <Link inputowner="10" indexofinput="2" outputowner="14" indexofoutput="4" />
+          </Diagram>
+        </BehaviorKeyframe>
+      </BehaviorLayer>
+    </Timeline>
+  </Box>
+</ChoregrapheProject>
