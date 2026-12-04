@@ -1,51 +1,79 @@
-# How to Run motionMate
+# How to Run the NAO-Based Emotion Recognition Assessment System
 
 ## 1. Setup
 
-- Turn on NAO.
-- Connect NAO and the laptop to the same network.
+- Turn on NAO and connect it to the same network as the Windows laptop.
 - Connect the external screen and select Extend (Win + P).
-- Get NAO's IP address.
+- Obtain NAO's current IP address.
 - Open the project folder in VS Code.
+- Ensure the project virtual environment (venv), required Python libraries,
+  Ollama, Qwen2.5-VL-3B (qwen2.5vl:3b), Whisper Small and ResMaskingNet
+  model resources are already prepared.
+- Ensure SSH key authentication and the trusted SSH host key are configured.
+- Ensure the current NAO behavior from NAO_test is installed on the robot.
+  Downloading the repository alone does not install the robot behavior.
 
-## 2. Start the system
+## 2. Start the laptop services
 
-Open the PowerShell terminal and run:
+Double-click START.bat, or run the following in PowerShell:
 
-```
 Set-ExecutionPolicy -Scope Process Bypass
 .\START_NAO.ps1
-```
 
-- Enter NAO's IP address.
-- Wait for all services to start.
-- Make sure there are no errors.
-- Keep all service windows open.
+Enter NAO's IP address when prompted.
+The script checks SSH and required ports, starts Ollama if needed,
+starts the FastAPI backend, and launches the interaction, display and
+discovery services.
 
-## 3. Start NAO
+Check all service windows for errors before starting NAO.
+Keep the service windows open.
 
-- Open Choregraphe.
-- Connect to NAO.
-- Open the behavior project.
-- Press Play.
+## 3. Start the assessment on NAO
 
-## 4. Stop the system
+If the current behavior is already installed at
+.lastUploadedChoregrapheBehavior/behavior_1, open another PowerShell terminal:
 
-Make sure the session and analysis are finished.
+$naoIp = Read-Host "Enter NAO IP"
+ssh "nao@$naoIp" 'qicli call ALBehaviorManager.startBehavior .lastUploadedChoregrapheBehavior/behavior_1'
 
-Run:
+Check the installed behavior path first if the robot setup differs.
+Choregraphe is an alternative for deploying and starting the behavior.
 
-```
+## 4. Assessment and report
+
+- NAO presents four predefined emotion scenarios and asks open-ended questions.
+- Spoken answers are transcribed in English using Whisper Small.
+- Qwen2.5-VL-3B classifies the transcript only.
+- The backend evaluates the verbal classification against the reference label.
+- ResMaskingNet analyzes captured facial frames independently (up to four
+  per scenario, with a target capture interval of two seconds).
+- Verbal and facial results are stored separately.
+- Confirmation does not revise the original answer evaluation.
+- The system attempts to open the HTML session report after backend
+  finalization and confirmation that the NAO behavior has stopped.
+- If behavior termination cannot be confirmed within the polling deadline,
+  the report URL is printed for manual access.
+
+The system supports assessment only, not training, treatment or diagnosis.
+
+## 5. Stop the system
+
+Wait until the assessment, background analysis and session finalization
+have finished. Verify the report and saved results before shutdown.
+
+Double-click STOP.bat, or run:
+
 .\STOP_NAO.ps1
-```
 
-Enter Y to confirm.
+Enter Y to confirm. The script stops the project laptop services.
+It does not stop Ollama or delete saved session data.
 
 ## Notes
 
-- No need to activate the venv manually.
-- No need to reinstall libraries or models.
-- SSH authentication must already be configured.
-- Saved session data will not be deleted.
-- Ollama will remain running.
-- The simplified scripts still need to be tested on the physical NAO.
+- Manual venv activation is not required when using the startup script.
+- Libraries and model resources do not need reinstalling if already prepared.
+- The startup script does not install dependencies or deploy the NAO behavior.
+- The shutdown script does not independently verify that data has been saved.
+- The approved implementation baseline is commit 127c708.
+- Verify the complete physical-robot workflow, external display and automatic
+  report opening on the demonstration equipment before the presentation.
