@@ -3,34 +3,22 @@
 # This file receives the audio from nao, sends it for processing
 # and saves the results in the session.
 
-import os
 import json
-import wave
 import math
+import os
 import subprocess
-
+import wave
 from io import BytesIO
 from pathlib import Path
 from threading import Lock
 from uuid import uuid4
 
-from fastapi import (
-    APIRouter,
-    File,
-    Form,
-    HTTPException,
-    UploadFile
-)
+from fastapi import APIRouter, File, Form, HTTPException, UploadFile
 
 import backend
-
 from backend.state import SESSION_LOCK
-
-from backend.transcribe_audio import (
-    model as whisper_model,
-    transcribe_audio
-)
-
+from backend.transcribe_audio import model as whisper_model
+from backend.transcribe_audio import transcribe_audio
 
 # audio settings
 

@@ -4,24 +4,21 @@
 # It also keeps track of the attempts, results and errors.
 
 from copy import deepcopy
-from functools import wraps
 from datetime import datetime, timezone
+from functools import wraps
 from uuid import uuid4
 
 from fastapi import APIRouter, HTTPException
 
 import backend
-
-from backend.state import SESSION_LOCK
-
 from backend.schemas import (
+    CameraIssue,
+    ConfirmationEvent,
     ScenarioEvent,
     ScenarioRecovery,
     SessionEnd,
-    ConfirmationEvent,
-    CameraIssue
 )
-
+from backend.state import SESSION_LOCK
 
 # settings
 

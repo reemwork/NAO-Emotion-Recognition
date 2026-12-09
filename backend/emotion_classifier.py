@@ -1,7 +1,5 @@
-# Responsible: Reem
-# This file uses Qwen to classify the emotion from the childs answer.
-# We only send the text without the image.
-
+#here we classify the emotion of the spoken response using qwen2.5vl:3b through ollama
+#then we send it to responses.py to check if it matches the correct emotion for the scenario
 import json
 
 import requests
@@ -83,7 +81,7 @@ Return only the requested JSON object.
 
     # send the text and prompt to qwen and get the result in json
     # use temperature 0 to reduce randomness
-    response = requests.post(
+    response = requests.post( #send HTTP request to the ollama server running qwen
         OLLAMA_URL,
         json={
             "model": MODEL,
@@ -110,10 +108,10 @@ Return only the requested JSON object.
                 "additionalProperties": False
             },
             "options": {
-                "temperature": 0,
+                "temperature": 0, #choose the highest probability token
                 "num_predict": 64
             },
-            "keep_alive": "10m"
+            "keep_alive": "10m" #ollama will keep the model loaded for 10 minutes to avoid reloading it for each request
         },
         timeout=180
     )

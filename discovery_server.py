@@ -1,5 +1,6 @@
 # Responsible: Shahad
 # This file helps NAO find the laptop and connect to our system.
+
 import os
 import socket
 import ipaddress

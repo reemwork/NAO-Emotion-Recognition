@@ -4,15 +4,10 @@
 
 from fastapi import FastAPI
 
-from backend.emotion_classifier import classify_emotion
+import backend.schemas
 from backend import audio, reports, responses, sessions_api, state, vision
-from backend.schemas import (
-    ChildResponse,
-    FacialResult,
-    ScenarioEvent,
-    ScenarioRecovery,
-    SessionEnd,
-)
+
+from .emotion_classifier import classify_emotion
 
 app = FastAPI(title="NAO Emotion Training Backend", version="1.0")
 

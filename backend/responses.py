@@ -3,18 +3,15 @@
 # Facial expressions dont affect the answer evaluation.
 
 import requests
-
 from fastapi import APIRouter, HTTPException
 
 import backend
-
 from backend.schemas import ChildResponse
 from backend.state import SESSION_LOCK
 
-
 # settings
 
-router = APIRouter(tags=["Verbal Emotion Evaluation"])
+router = APIRouter(tags=["Verbal Emotion Evaluation"]) #allows us to devide the backend
 
 VALID_EMOTIONS = {
     "Happy",
@@ -108,8 +105,7 @@ def submit_response(data: ChildResponse):
         data.attempt
     )
 
-    # check the attempt before processing it
-
+# session lock is used to prevent multiple threads from modifying the same session data at the same time
     with SESSION_LOCK:
 
         session, scenario = _validate_response(
@@ -126,11 +122,8 @@ def submit_response(data: ChildResponse):
 
         _processing_attempts.add(attempt_key)
 
+#Qwen outside the lock because other process needs the session data 
     try:
-
-        # classify the text using qwen
-        # dont lock the session while qwen is running
-
         try:
 
             predicted_emotion = ctx.classify_emotion(
@@ -142,7 +135,7 @@ def submit_response(data: ChildResponse):
                     "Invalid emotion classification."
                 )
 
-        except (
+        except ( 
             requests.RequestException,
             RuntimeError
         ) as error:

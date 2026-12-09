@@ -4,40 +4,20 @@
 # It also sends the images to the facial emotion model and saves the results.
 
 import threading
-
 from datetime import datetime, timezone
 from pathlib import Path
 from uuid import uuid4
 
-from fastapi import (
-    APIRouter,
-    BackgroundTasks,
-    File,
-    Form,
-    HTTPException,
-    UploadFile
-)
-
+from fastapi import APIRouter, BackgroundTasks, File, Form, HTTPException, UploadFile
 from PIL import Image
 
 import backend
-
-from backend.facial_classifier import (
-    FacialInferenceError,
-    classify_facial_frame
-
-)
+from backend.facial_classifier import FacialInferenceError, classify_facial_frame
 from backend.schemas import FacialResult, ScenarioEvent
 
 from .camera_utils import read_image as _read_image
 from .camera_utils import save_image
-
-from .facial_service import (
-    _facial_lock,
-    _observations,
-    _run_facial_analysis
-)
-
+from .facial_service import _facial_lock, _observations, _run_facial_analysis
 
 # camera settings
 

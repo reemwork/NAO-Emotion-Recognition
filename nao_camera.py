@@ -26,8 +26,8 @@ TRANSFER_RETRIES = 1
 CLEANUP_RETRIES = 1
 
 SSH_OPTIONS = [
-    "-o", "BatchMode=yes",
-    "-o", "ConnectTimeout=5"
+    "-o", "BatchMode=yes", #no password prompt
+    "-o", "ConnectTimeout=5" #timeout for the ssh connection
 ]
 
 
