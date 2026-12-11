@@ -52,3 +52,9 @@ Thumbs.db
 # Folder customization
 desktop.ini
 folderico-violet.ico
+
+# ---------- Local usability demonstration ----------
+/usability_demo/
+
+# ---------- Folder customization ----------
+folderico-brown.ico
