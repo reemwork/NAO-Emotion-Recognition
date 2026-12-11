@@ -1,0 +1,18 @@
+﻿============================= test session starts =============================
+platform win32 -- Python 3.11.9, pytest-9.2.0, pluggy-1.7.0 -- C:\Users\reema\Desktop\NAO-Emotion-Recognition\venv\Scripts\python.exe
+cachedir: .pytest_cache
+rootdir: C:\Users\reema\Desktop\NAO-Emotion-Recognition
+plugins: anyio-4.15.1
+collecting ... collected 9 items
+
+tests/test_audio.py::test_valid_wav PASSED                               [ 11%]
+tests/test_audio.py::test_invalid_wav PASSED                             [ 22%]
+tests/test_facial.py::test_no_face_detected PASSED                       [ 33%]
+tests/test_facial.py::test_multiple_faces_detected PASSED                [ 44%]
+tests/test_reports.py::test_first_attempt_accuracy PASSED                [ 55%]
+tests/test_reports.py::test_no_evaluable_responses PASSED                [ 66%]
+tests/test_responses.py::test_verbal_evaluation[UT-03-correct] PASSED    [ 77%]
+tests/test_responses.py::test_verbal_evaluation[UT-04-incorrect] PASSED  [ 88%]
+tests/test_responses.py::test_verbal_evaluation[UT-05-unclear] PASSED    [100%]
+
+============================== 9 passed in 1.42s ==============================
