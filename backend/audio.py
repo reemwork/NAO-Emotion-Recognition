@@ -11,6 +11,7 @@ import wave
 from io import BytesIO
 from pathlib import Path
 from threading import Lock
+from time import perf_counter
 from uuid import uuid4
 
 from fastapi import APIRouter, File, Form, HTTPException, UploadFile
@@ -410,6 +411,7 @@ def evaluate_audio(
         # convert audio to text using whisper
         # dont lock the session while whisper is running
         try:
+            started = perf_counter()
             with _whisper_lock:
                 whisper_result = (
                     ctx.whisper_model.transcribe(
@@ -421,6 +423,7 @@ def evaluate_audio(
             transcript = whisper_result[
                 "text"
             ].strip()
+            print(f"[LATENCY] Whisper: {perf_counter() - started:.2f}s", flush=True)
         except Exception as error:
             _record_audio_issue(
                 ctx,
@@ -444,6 +447,7 @@ def evaluate_audio(
                 "No speech was recognized."
             )
         # send the transcript for emotion classification
+        started = perf_counter()
         response = ctx.submit_response(
             ctx.ChildResponse(
                 session_id=session_id,
@@ -453,6 +457,7 @@ def evaluate_audio(
                 response_time=response_time
             )
         )
+        print(f"[LATENCY] Classification + evaluation: {perf_counter() - started:.2f}s", flush=True)
         response_saved = True
         # save the audio path with the result
         relative_audio_path = (

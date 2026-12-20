@@ -1057,7 +1057,8 @@ class MyClass(GeneratedClass):
         QUESTION_ID = "Q3"
 
         START_TIMEOUT = 10.0
-        END_SILENCE = 5.0
+        END_SILENCE = 3.0
+        CONFIRM_END_SILENCE = 2.0
         LISTEN_DELAY = 0.8
         MAX_ATTEMPTS = 3
         VOICE_THRESHOLD = 700.0
@@ -1297,8 +1298,6 @@ class MyClass(GeneratedClass):
                 # ==================================================
 
 
-                # Give the child a short two-second pause after finishing the answer.
-                time.sleep(2.0)
 
 
                 emotion_response = (
@@ -1413,7 +1412,7 @@ class MyClass(GeneratedClass):
                     self.waitForSpeech(
                         confirmation_path,
                         START_TIMEOUT,
-                        END_SILENCE,
+                        CONFIRM_END_SILENCE,
                         VOICE_THRESHOLD
                     )
                 )
@@ -2099,7 +2098,8 @@ class MyClass(GeneratedClass):
         QUESTION_ID = "Q4"
 
         START_TIMEOUT = 10.0
-        END_SILENCE = 5.0
+        END_SILENCE = 3.0
+        CONFIRM_END_SILENCE = 2.0
         LISTEN_DELAY = 0.8
         MAX_ATTEMPTS = 3
         VOICE_THRESHOLD = 700.0
@@ -2370,8 +2370,6 @@ class MyClass(GeneratedClass):
                 # ==================================================
 
 
-                # Give the child a short two-second pause after finishing the answer.
-                time.sleep(2.0)
 
 
                 emotion_response = (
@@ -2508,7 +2506,7 @@ class MyClass(GeneratedClass):
                     self.waitForSpeech(
                         confirmation_path,
                         START_TIMEOUT,
-                        END_SILENCE,
+                        CONFIRM_END_SILENCE,
                         VOICE_THRESHOLD
                     )
                 )
@@ -3234,7 +3232,8 @@ class MyClass(GeneratedClass):
         QUESTION_ID = "Q1"
 
         START_TIMEOUT = 10.0
-        END_SILENCE = 5.0
+        END_SILENCE = 3.0
+        CONFIRM_END_SILENCE = 2.0
         LISTEN_DELAY = 0.8
 
         MAX_ATTEMPTS = 3
@@ -3440,8 +3439,6 @@ class MyClass(GeneratedClass):
                 # ==================================================
 
 
-                # Give the child a short two-second pause after finishing the answer.
-                time.sleep(2.0)
 
 
                 emotion_response = (
@@ -3568,7 +3565,7 @@ class MyClass(GeneratedClass):
                     self.waitForSpeech(
                         confirmation_path,
                         START_TIMEOUT,
-                        END_SILENCE,
+                        CONFIRM_END_SILENCE,
                         VOICE_THRESHOLD
                     )
                 )
@@ -4281,7 +4278,8 @@ class MyClass(GeneratedClass):
         QUESTION_ID = "Q2"
 
         START_TIMEOUT = 10.0
-        END_SILENCE = 5.0
+        END_SILENCE = 3.0
+        CONFIRM_END_SILENCE = 2.0
         LISTEN_DELAY = 0.8
         MAX_ATTEMPTS = 3
         VOICE_THRESHOLD = 700.0
@@ -4520,8 +4518,6 @@ class MyClass(GeneratedClass):
                 # ==================================================
 
 
-                # Give the child a short two-second pause after finishing the answer.
-                time.sleep(2.0)
 
 
                 emotion_response = (
@@ -4636,7 +4632,7 @@ class MyClass(GeneratedClass):
                     self.waitForSpeech(
                         confirmation_path,
                         START_TIMEOUT,
-                        END_SILENCE,
+                        CONFIRM_END_SILENCE,
                         VOICE_THRESHOLD
                     )
                 )
