@@ -1,19 +1,35 @@
-from unittest.mock import Mock
+import json
+from unittest.mock import MagicMock
 
 import pytest
 
 from backend import dialogue
 
 
-def test_dialogue_uses_context_and_limits_history(monkeypatch):
-    response = Mock()
-    response.json.return_value = {"message": {"content": "That sounds fun!"}}
-    post = Mock(return_value=response)
+def mock_stream(monkeypatch, events):
+    response = MagicMock()
+    response.__enter__.return_value = response
+    response.iter_lines.return_value = [json.dumps(event).encode() for event in events]
+    post = MagicMock(return_value=response)
     monkeypatch.setattr(dialogue.requests, "post", post)
+    return post
+
+
+def test_dialogue_uses_context_and_limits_history(monkeypatch):
+    post = mock_stream(monkeypatch, [
+        {"message": {"content": "That sounds"}, "done": False},
+        {"message": {"content": " fun!"}, "done": False},
+        {"done": True, "load_duration": 100_000_000},
+    ])
     history = []
     for i in range(5):
-        assert dialogue.respond(f"Topic {i}", history) == "That sounds fun!"
+        spoken = []
+        reply, first, total, load = dialogue.respond(f"Topic {i}", history, spoken.append)
+        assert reply == "".join(spoken) == "That sounds fun!"
+        assert 0 <= first <= total
+        assert load == 0.1
     messages = post.call_args.kwargs["json"]["messages"]
+    assert post.call_args.kwargs["stream"] is True
     assert messages[0]["role"] == "system"
     assert messages[1]["content"] == "Topic 0"
     assert messages[-1]["content"] == "Topic 4"
@@ -21,10 +37,9 @@ def test_dialogue_uses_context_and_limits_history(monkeypatch):
     assert history[0]["content"] == "Topic 1"
 
 
-def test_empty_reply_does_not_update_history(monkeypatch):
-    response = Mock()
-    response.json.return_value = {"message": {"content": ""}}
-    monkeypatch.setattr(dialogue.requests, "post", Mock(return_value=response))
+@pytest.mark.parametrize("events", [[{"done": True}], [{"message": {"content": "Hi"}}]])
+def test_invalid_reply_does_not_update_history(monkeypatch, events):
+    mock_stream(monkeypatch, events)
     history = []
     with pytest.raises(ValueError):
         dialogue.respond("Hello", history)
