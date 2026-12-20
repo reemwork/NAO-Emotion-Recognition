@@ -19,17 +19,19 @@ def test_dialogue_uses_context_and_limits_history(monkeypatch):
     post = mock_stream(monkeypatch, [
         {"message": {"content": "That sounds"}, "done": False},
         {"message": {"content": " fun!"}, "done": False},
-        {"done": True, "load_duration": 100_000_000},
+        {"done": True, "load_duration": 100_000_000, "done_reason": "stop"},
     ])
+    monkeypatch.setattr(dialogue, "DIALOGUE_MODEL", "test-model")
     history = []
     for i in range(5):
         spoken = []
-        reply, first, total, load = dialogue.respond(f"Topic {i}", history, spoken.append)
+        reply, timing = dialogue.respond(f"Topic {i}", history, spoken.append)
         assert reply == "".join(spoken) == "That sounds fun!"
-        assert 0 <= first <= total
-        assert load == 0.1
+        assert 0 <= timing["first"] <= timing["total"]
+        assert timing["load"] == 0.1 and timing["stop"] == "stop"
     messages = post.call_args.kwargs["json"]["messages"]
     assert post.call_args.kwargs["stream"] is True
+    assert post.call_args.kwargs["json"]["model"] == "test-model"
     assert messages[0]["role"] == "system"
     assert messages[1]["content"] == "Topic 0"
     assert messages[-1]["content"] == "Topic 4"
